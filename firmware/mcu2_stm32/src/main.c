@@ -122,21 +122,16 @@ static void app_io_tick(uint32_t now_ms)
 static void app_poll_once(void)
 {
     uint8_t rx_byte;
-    uint8_t tx_loaded = 0;
     uint32_t now_ms;
-    while (bsp_spi_slave_rx_pop(&rx_byte) != 0)
-    {
-        if (slave_handler_feed(&g_slave_handler, rx_byte) != 0)
-        {
-            bsp_spi_slave_tx_load(slave_handler_resp(&g_slave_handler), SLAVE_RESP_LEN);
-            tx_loaded = 1;
-        }
-    }
+    /* Chi xu ly khung REQ sau khi Master da nha CS len HIGH (tranh race condition dap tat SLAVE_RDY) */
     if (bsp_spi_slave_frame_done() != 0)
     {
-        if (tx_loaded == 0)
+        while (bsp_spi_slave_rx_pop(&rx_byte) != 0)
         {
-            bsp_slave_rdy_set(0);
+            if (slave_handler_feed(&g_slave_handler, rx_byte) != 0)
+            {
+                bsp_spi_slave_tx_load(slave_handler_resp(&g_slave_handler), SLAVE_RESP_LEN);
+            }
         }
         slave_handler_abort(&g_slave_handler);
     }
