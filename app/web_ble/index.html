@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Laundry BLE Manager — Dual-MCU V3.1</title>
+  <style>
+    :root {
+      --bg: #f3f6fb;
+      --card: #ffffff;
+      --border: #dde4ef;
+      --text: #111827;
+      --muted: #5b677c;
+      --blue: #1d63ed;
+      --red: #d93025;
+      --green: #15803d;
+      --purple: #7c3aed;
+      --gray: #4b5563;
+      --idle-bg: #e6f4ea;
+      --idle-fg: #137333;
+      --booked-bg: #fce8e6;
+      --booked-fg: #c5221f;
+      --wash-bg: #e8f0fe;
+      --wash-fg: #1967d2;
+      --done-bg: #f3e8fd;
+      --done-fg: #7627bb;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, #1649b8, #1d63ed);
+      color: #fff;
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .topbar h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
+    .topbar .sub { font-size: 12px; opacity: 0.9; margin-top: 2px; }
+    .conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255,255,255,0.18);
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #fca5a5;
+    }
+    .dot.ok { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+
+    .warn-banner {
+      display: none;
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      color: #9a3412;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 8px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .row + .row { margin-top: 8px; }
+    .grow { flex: 1 1 0; min-width: 82px; }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.05s;
+      touch-action: manipulation;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-blue   { background: var(--blue); }
+    .btn-red    { background: var(--red); }
+    .btn-green  { background: var(--green); }
+    .btn-purple { background: var(--purple); }
+    .btn-gray   { background: var(--gray); }
+    .btn-outline {
+      background: #eef2f8;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 8px; }
+
+    input[type="number"], input[type="text"] {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-size: 14px;
+      color: var(--text);
+      background: #fafcff;
+      outline: none;
+    }
+    input:focus { border-color: var(--blue); background: #fff; }
+
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text);
+      user-select: none;
+      cursor: pointer;
+    }
+
+    .washers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
+    }
+
+    .washer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .washer-id {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .drum {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 3px solid var(--idle-fg);
+      background: var(--idle-bg);
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .drum.state-IDLE   { border-color: var(--idle-fg);   background: var(--idle-bg);   color: var(--idle-fg); }
+    .drum.state-BOOKED { border-color: var(--booked-fg); background: var(--booked-bg); color: var(--booked-fg); }
+    .drum.state-WASH   {
+      border-color: var(--wash-fg);
+      border-top-color: transparent;
+      background: var(--wash-bg);
+      color: var(--wash-fg);
+      animation: spin 1.1s linear infinite;
+    }
+    .drum.state-DONE   {
+      border-color: var(--done-fg);
+      background: var(--done-bg);
+      color: var(--done-fg);
+      animation: pulse 1s ease-in-out infinite;
+    }
+    @keyframes spin  { to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge.state-IDLE   { background: var(--idle-bg);   color: var(--idle-fg); }
+    .badge.state-BOOKED { background: var(--booked-bg); color: var(--booked-fg); }
+    .badge.state-WASH   { background: var(--wash-bg);   color: var(--wash-fg); }
+    .badge.state-DONE   { background: var(--done-bg);   color: var(--done-fg); }
+
+    .timer-txt {
+      font-size: 20px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      min-width: 48px;
+      text-align: right;
+    }
+
+    .suite-box {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .console {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 10px;
+      height: 230px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .log-tx   { color: #93c5fd; }
+    .log-rx   { color: #86efac; }
+    .log-sync { color: #fde047; }
+    .log-pass { color: #4ade80; font-weight: 700; }
+    .log-fail { color: #f87171; font-weight: 700; }
+    .log-sys  { color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Top Header -->
+    <div class="topbar">
+      <div>
+        <h1>Laundry BLE Manager</h1>
+        <div class="sub">Dual-MCU ESP32 ↔ STM32F103 (V3.1) • Giao tiếp 2 chiều &amp; Full SPI Test</div>
+      </div>
+      <div class="conn-pill">
+        <span id="connDot" class="dot"></span>
+        <span id="connText">Chưa kết nối</span>
+      </div>
+    </div>
+
+    <!-- iOS Safari / Unsupported Browser Warning -->
+    <div id="warnBanner" class="warn-banner">
+      <strong>Trình duyệt này chưa bật Web Bluetooth.</strong><br />
+      • Trên <strong>iPhone (iOS)</strong>: tải ứng dụng miễn phí <strong>Bluefy – Web BLE Browser</strong> trên App Store rồi dán link trang này vào Bluefy.<br />
+      • Trên <strong>Android / Windows / Linux / Mac</strong>: mở bằng <strong>Google Chrome</strong> hoặc <strong>Microsoft Edge</strong> (qua HTTPS hoặc <code>localhost</code>).
+    </div>
+
+    <!-- 1. Connection & 2-Way Sync -->
+    <div class="card">
+      <div class="card-title">Kết nối BLE (LAUNDRY_BLE)</div>
+      <div class="row">
+        <button id="btnConnect" class="btn-blue grow">Kết nối LAUNDRY_BLE</button>
+        <button id="btnScanAll" class="btn-outline">Quét tất cả</button>
+        <button id="btnDisconnect" class="btn-gray" disabled>Ngắt kết nối</button>
+      </div>
+      <div class="row" style="justify-content: space-between;">
+        <label class="toggle">
+          <input type="checkbox" id="cbAutoSync" checked />
+          Auto-Sync 2 chiều (1.5s)
+        </label>
+        <label class="toggle" style="color: var(--muted); font-size: 12px;">
+          <input type="checkbox" id="cbHideAutoStat" checked />
+          Ẩn log STAT tự động
+        </label>
+      </div>
+      <div class="row">
+        <button class="btn-green grow" data-cmd="PING">PING</button>
+        <button class="btn-blue grow" data-cmd="STAT">STAT (Đồng bộ ngay)</button>
+      </div>
+    </div>
+
+    <!-- 2. Washer Cards M1 & M2 -->
+    <div class="washers-grid">
+      <!-- Machine 1 -->
+      <div class="card">
+        <div class="washer-head">
+          <div class="washer-id">
+            <div id="drum1" class="drum state-IDLE">○</div>
+            <div>
+              <div style="font-weight: 800; font-size: 16px;">MÁY GIẶT 1 (M1)</div>
+              <span id="badge1" class="badge state-IDLE">FREE</span>
+            </div>
+          </div>
+          <div id="time1" class="timer-txt">0s</div>
+        </div>
+        <div class="row">
+          <span style="font-size: 12px; color: var(--muted);">Giặt (s):</span>
+          <input id="dur1" type="number" min="5" max="240" value="15" style="width: 72px; text-align: center;" />
+          <button class="btn-red grow" data-cmd="BOOK 1">BOOK</button>
+          <button id="btnStart1" class="btn-blue grow">START</button>
+        </div>
+        <div class="row">
+          <button class="btn-purple grow" data-cmd="EXT 1">EXT +10s</button>
+          <button class="btn-gray grow" data-cmd="CANCEL 1">CANCEL</button>
+          <button class="btn-green grow" data-cmd="RESET 1">RESET</button>
+        </div>
+      </div>
+
+      <!-- Machine 2 -->
+      <div class="card">
+        <div class="washer-head">
+          <div class="washer-id">
+            <div id="drum2" class="drum state-IDLE">○</div>
+            <div>
+              <div style="font-weight: 800; font-size: 16px;">MÁY GIẶT 2 (M2)</div>
+              <span id="badge2" class="badge state-IDLE">FREE</span>
+            </div>
+          </div>
+          <div id="time2" class="timer-txt">0s</div>
+        </div>
+        <div class="row">
+          <span style="font-size: 12px; color: var(--muted);">Giặt (s):</span>
+          <input id="dur2" type="number" min="5" max="240" value="15" style="width: 72px; text-align: center;" />
+          <button class="btn-red grow" data-cmd="BOOK 2">BOOK</button>
+          <button id="btnStart2" class="btn-blue grow">START</button>
+        </div>
+        <div class="row">
+          <button class="btn-purple grow" data-cmd="EXT 2">EXT +10s</button>
+          <button class="btn-gray grow" data-cmd="CANCEL 2">CANCEL</button>
+          <button class="btn-green grow" data-cmd="RESET 2">RESET</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. SPI Protocol & Fault Injection Tests -->
+    <div class="card">
+      <div class="card-title">Kiểm thử giao thức SPI &amp; Fault Injection</div>
+      <div class="row">
+        <button id="btnRunSuite" class="btn-purple grow">Chạy Test Suite tự động (12 bước)</button>
+      </div>
+      <div id="suiteStatus" class="suite-box">Chưa chạy Test Suite</div>
+
+      <div class="row" style="margin-top: 10px;">
+        <button class="btn-gray btn-sm grow" data-cmd="TEST CRC">TEST CRC</button>
+        <button class="btn-gray btn-sm grow" data-cmd="TEST NOISE">TEST NOISE</button>
+        <button class="btn-gray btn-sm grow" data-cmd="TEST VER">TEST VER</button>
+      </div>
+      <div class="row">
+        <button class="btn-gray btn-sm grow" data-cmd="TEST CMD">TEST CMD</button>
+        <button class="btn-gray btn-sm grow" data-cmd="TEST IDEMP 1">IDEMP M1</button>
+        <button class="btn-gray btn-sm grow" data-cmd="TEST IDEMP 2">IDEMP M2</button>
+      </div>
+      <div class="row">
+        <span style="font-size: 12px; color: var(--muted);">Burst (1–50):</span>
+        <input id="burstCnt" type="number" min="1" max="50" value="20" style="width: 68px; text-align: center;" />
+        <button id="btnBurst" class="btn-blue btn-sm grow">TEST BURST</button>
+      </div>
+
+      <div style="font-size: 12px; color: var(--muted); margin-top: 10px; margin-bottom: 4px;">
+        Test chặn lệnh sai tại ESP32 (BLE_PARSE):
+      </div>
+      <div class="row">
+        <button class="btn-red btn-sm grow" data-cmd="BOOK 0">BOOK 0</button>
+        <button class="btn-red btn-sm grow" data-cmd="BOOK 3">BOOK 3</button>
+        <button class="btn-red btn-sm grow" data-cmd="START 1 2">START 1 2</button>
+        <button class="btn-red btn-sm grow" data-cmd="FOO">FOO</button>
+      </div>
+
+      <div class="row" style="margin-top: 10px;">
+        <input id="rawCmd" type="text" class="grow" placeholder="Nhập lệnh BLE tùy ý (vd: START 1 10)" />
+        <button id="btnSendRaw" class="btn-blue">GỬI</button>
+      </div>
+    </div>
+
+    <!-- 4. Live BLE Console -->
+    <div class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <div class="card-title" style="margin: 0;">Log giao tiếp BLE (TX / Notify / Sync 2 chiều)</div>
+        <div class="row" style="gap: 6px;">
+          <button id="btnCopyLog" class="btn-outline btn-sm">Copy</button>
+          <button id="btnDownloadLog" class="btn-outline btn-sm">Tải .txt</button>
+          <button id="btnClearLog" class="btn-outline btn-sm">Xóa</button>
+        </div>
+      </div>
+      <div id="console" class="console"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const TARGET_NAME  = "LAUNDRY_BLE";
+      const SERVICE_UUID = "12340001-1234-1234-1234-123456789abc";
+      const CMD_UUID     = "12340002-1234-1234-1234-123456789abc";
+      const STAT_UUID    = "12340003-1234-1234-1234-123456789abc";
+
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder("utf-8");
+
+      const el = (id) => document.getElementById(id);
+      const consoleEl = el("console");
+
+      let bleDevice = null;
+      let bleServer = null;
+      let cmdChar   = null;
+      let statChar  = null;
+
+      let connected = false;
+      let writeChain = Promise.resolve();
+      let autoSyncTimer = null;
+      let userCmdInFlight = false;
+      let userCmdTimeout = null;
+      let lastSentWasAutoStat = false;
+
+      const machineState = { 1: "IDLE", 2: "IDLE" };
+      const rawLogLines = [];
+
+      /* Automated Test Suite state */
+      let suiteRunning = false;
+      let suiteSteps = [];
+      let suiteIdx = 0;
+      let suitePass = 0;
+      let suiteFail = 0;
+      let suiteTimer = null;
+
+      if (!navigator.bluetooth) {
+        el("warnBanner").style.display = "block";
+      }
+
+      function nowStr() {
+        const d = new Date();
+        const pad = (n, w = 2) => String(n).padStart(w, "0");
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+      }
+
+      function addLog(text, cls = "log-sys") {
+        const line = `${nowStr()} ${text}`;
+        rawLogLines.push(line);
+        if (rawLogLines.length > 500) rawLogLines.shift();
+
+        const div = document.createElement("div");
+        div.className = cls;
+        div.textContent = line;
+        consoleEl.appendChild(div);
+        while (consoleEl.childNodes.length > 500) {
+          consoleEl.removeChild(consoleEl.firstChild);
+        }
+        consoleEl.scrollTop = consoleEl.scrollHeight;
+      }
+
+      function setConnUi(isOk, text) {
+        connected = isOk;
+        el("connDot").className = isOk ? "dot ok" : "dot";
+        el("connText").textContent = text;
+        el("btnConnect").disabled = isOk;
+        el("btnScanAll").disabled = isOk;
+        el("btnDisconnect").disabled = !isOk;
+      }
+
+      function updateMachineUi(id, st, sec) {
+        machineState[id] = st;
+        const badge = el("badge" + id);
+        const drum  = el("drum" + id);
+        const time  = el("time" + id);
+
+        const label = st === "IDLE" ? "FREE" : st;
+        badge.textContent = label;
+        badge.className = `badge state-${st}`;
+        drum.className  = `drum state-${st}`;
+        time.textContent = `${sec}s`;
+
+        if (st === "IDLE")        drum.textContent = "○";
+        else if (st === "BOOKED") drum.textContent = "🔒";
+        else if (st === "WASH")   drum.textContent = "◐";
+        else if (st === "DONE")   drum.textContent = "✓";
+        else                      drum.textContent = "?";
+      }
+
+      function writeGattCompat(characteristic, bytes) {
+        if (typeof characteristic.writeValueWithResponse === "function") {
+          return characteristic.writeValueWithResponse(bytes);
+        }
+        if (typeof characteristic.writeValueWithoutResponse === "function") {
+          return characteristic.writeValueWithoutResponse(bytes);
+        }
+        return characteristic.writeValue(bytes);
+      }
+
+      function enqueueWrite(cmd) {
+        if (!connected || !cmdChar) return Promise.resolve(false);
+        const bytes = encoder.encode(cmd);
+        writeChain = writeChain.then(async () => {
+          if (!connected || !cmdChar) return false;
+          await writeGattCompat(cmdChar, bytes);
+          return true;
+        }).catch((err) => {
+          addLog(`[BLE] Lỗi ghi '${cmd}': ${err.message || err}`, "log-fail");
+          userCmdInFlight = false;
+          return false;
+        });
+        return writeChain;
+      }
+
+      function startAutoSync() {
+        stopAutoSync();
+        autoSyncTimer = setInterval(() => {
+          if (connected && el("cbAutoSync").checked && !userCmdInFlight && !suiteRunning) {
+            lastSentWasAutoStat = true;
+            enqueueWrite("STAT");
+          }
+        }, 1500);
+      }
+
+      function stopAutoSync() {
+        if (autoSyncTimer) {
+          clearInterval(autoSyncTimer);
+          autoSyncTimer = null;
+        }
+      }
+
+      async function connectBle(acceptAll) {
+        if (!navigator.bluetooth) {
+          addLog("[BLE] Trình duyệt không hỗ trợ Web Bluetooth (dùng Bluefy trên iOS hoặc Chrome).", "log-fail");
+          return;
+        }
+        try {
+          setConnUi(false, "Đang quét BLE...");
+          addLog(acceptAll ? "[BLE] Đang quét tất cả thiết bị BLE..." : `[BLE] Đang tìm ${TARGET_NAME}...`);
+
+          const opts = acceptAll
+            ? { acceptAllDevices: true, optionalServices: [SERVICE_UUID] }
+            : { filters: [{ name: TARGET_NAME }], optionalServices: [SERVICE_UUID] };
+
+          bleDevice = await navigator.bluetooth.requestDevice(opts);
+          bleDevice.addEventListener("gattserverdisconnected", onDisconnected);
+
+          setConnUi(false, `Đang kết nối ${bleDevice.name || "device"}...`);
+          bleServer = await bleDevice.gatt.connect();
+
+          const service = await bleServer.getPrimaryService(SERVICE_UUID);
+          cmdChar  = await service.getCharacteristic(CMD_UUID);
+          statChar = await service.getCharacteristic(STAT_UUID);
+
+          await statChar.startNotifications();
+          statChar.addEventListener("characteristicvaluechanged", onNotify);
+
+          setConnUi(true, `Đã kết nối: ${bleDevice.name || TARGET_NAME}`);
+          addLog(`[BLE] Đã kết nối & bật Notify thành công (${bleDevice.name || TARGET_NAME}).`, "log-pass");
+
+          /* Initial sync + start 2-way auto polling */
+          setTimeout(() => {
+            if (connected) {
+              lastSentWasAutoStat = false;
+              enqueueWrite("STAT");
+              startAutoSync();
+            }
+          }, 250);
+        } catch (err) {
+          setConnUi(false, "Chưa kết nối");
+          addLog(`[BLE] Kết nối bị hủy/lỗi: ${err.message || err}`, "log-fail");
+        }
+      }
+
+      function disconnectBle() {
+        stopSuite();
+        stopAutoSync();
+        if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+          bleDevice.gatt.disconnect();
+        } else {
+          onDisconnected();
+        }
+      }
+
+      function onDisconnected() {
+        stopSuite();
+        stopAutoSync();
+        if (statChar) {
+          try { statChar.removeEventListener("characteristicvaluechanged", onNotify); } catch (_) {}
+        }
+        cmdChar = null;
+        statChar = null;
+        bleServer = null;
+        userCmdInFlight = false;
+        setConnUi(false, "Chưa kết nối");
+        addLog("[BLE] Đã ngắt kết nối.", "log-sys");
+      }
+
+      function sendUserCommand(cmd) {
+        const clean = cmd.trim();
+        if (!clean) return;
+        if (!connected || !cmdChar) {
+          addLog("[BLE] Chưa kết nối LAUNDRY_BLE!", "log-fail");
+          return;
+        }
+        if (suiteRunning) {
+          addLog("[SUITE] Đang chạy Test Suite, vui lòng đợi xong hoặc nhấn Dừng.", "log-sys");
+          return;
+        }
+        lastSentWasAutoStat = false;
+        userCmdInFlight = true;
+        clearTimeout(userCmdTimeout);
+        const lockMs = clean.toUpperCase().startsWith("TEST BURST") ? 12000 : 3000;
+        userCmdTimeout = setTimeout(() => { userCmdInFlight = false; }, lockMs);
+
+        addLog(`TX -> ${clean}`, "log-tx");
+        enqueueWrite(clean);
+      }
+
+      function parseNotifyAndSync(payload, fromAutoStat) {
+        const statM = payload.match(/M1:([A-Z]+)\((\d+)\)\s+M2:([A-Z]+)\((\d+)\)/);
+        if (statM) {
+          const [, s1, t1, s2, t2] = statM;
+          const prev1 = machineState[1];
+          const prev2 = machineState[2];
+          const changed = (s1 !== prev1) || (s2 !== prev2);
+
+          if (fromAutoStat) {
+            if (s1 !== prev1) {
+              addLog(`[SYNC 2 CHIỀU] M1 đổi trạng thái (nút bấm/timer): ${prev1} -> ${s1} (${t1}s)`, "log-sync");
+            }
+            if (s2 !== prev2) {
+              addLog(`[SYNC 2 CHIỀU] M2 đổi trạng thái (nút bấm/timer): ${prev2} -> ${s2} (${t2}s)`, "log-sync");
+            }
+          }
+          updateMachineUi(1, s1, Number(t1));
+          updateMachineUi(2, s2, Number(t2));
+          return changed;
+        }
+
+        const singleM = payload.match(/M([12])\s+([A-Z]+)\s+(\d+)s/);
+        if (singleM) {
+          updateMachineUi(Number(singleM[1]), singleM[2], Number(singleM[3]));
+          return true;
+        }
+
+        const idempM = payload.match(/IDEMP OK M([12])\s+([A-Z]+)/);
+        if (idempM) {
+          const st = idempM[2];
+          updateMachineUi(Number(idempM[1]), st, st === "BOOKED" ? 30 : 0);
+          return true;
+        }
+        return false;
+      }
+
+      function onNotify(event) {
+        const payload = decoder.decode(event.target.value).trim();
+        userCmdInFlight = false;
+        clearTimeout(userCmdTimeout);
+
+        const wasAuto = lastSentWasAutoStat;
+        lastSentWasAutoStat = false;
+
+        const changed = parseNotifyAndSync(payload, wasAuto);
+
+        if (suiteRunning) {
+          handleSuiteResponse(payload);
+          return;
+        }
+
+        if (!(wasAuto && el("cbHideAutoStat").checked && !changed)) {
+          addLog(`RX <- ${payload}`, "log-rx");
+        }
+      }
+
+      /* --------------------------------------------------------------------
+       * Automated 12-Step Full Protocol Test Suite
+       * -------------------------------------------------------------------- */
+      function startSuite() {
+        if (!connected || !cmdChar) {
+          addLog("[SUITE] Hãy kết nối LAUNDRY_BLE trước.", "log-fail");
+          return;
+        }
+        suiteSteps = [
+          { name: "1. PING kết nối SPI",                 cmd: "PING",          expect: "OK PING" },
+          { name: "2. RESET M2 về IDLE (chuẩn bị IDEMP)",cmd: "RESET 2",       expect: "M2 IDLE" },
+          { name: "3. TEST CRC (đảo bit + tự Retry)",    cmd: "TEST CRC",      expect: "OK PING" },
+          { name: "4. TEST NOISE (4B rác + Resync)",     cmd: "TEST NOISE",    expect: "OK PING" },
+          { name: "5. TEST VER (sai version -> NACK)",   cmd: "TEST VER",      expect: "NACK ERR_UNSUPPORTED_VER" },
+          { name: "6. TEST CMD (lệnh lạ -> NACK)",       cmd: "TEST CMD",      expect: "NACK ERR_UNKNOWN_CMD" },
+          { name: "7. TEST IDEMP 2 (trùng SEQ -> cache)",cmd: "TEST IDEMP 2",  expect: "IDEMP OK M2 BOOKED" },
+          { name: "8. BOOK 2 lần 2 (SEQ mới -> ERR_BUSY)",cmd:"BOOK 2",        expect: "NACK ERR_BUSY" },
+          { name: "9. CANCEL 2 trả về IDLE",             cmd: "CANCEL 2",      expect: "M2 IDLE" },
+          { name: "10. TEST BURST 10 gói liên tiếp",     cmd: "TEST BURST 10", expect: "BURST 10/10" },
+          { name: "11. Chặn lệnh sai BOOK 3",            cmd: "BOOK 3",        expect: "ERR_OUT_OF_RANGE" },
+          { name: "12. STAT đồng bộ trạng thái",         cmd: "STAT",          expect: "M1:" }
+        ];
+        suiteRunning = true;
+        suiteIdx = 0;
+        suitePass = 0;
+        suiteFail = 0;
+        el("btnRunSuite").textContent = "Dừng Test Suite";
+        addLog(`========== BẮT ĐẦU TEST SUITE (${suiteSteps.length} bước) ==========`, "log-sync");
+        runSuiteStep();
+      }
+
+      function runSuiteStep() {
+        if (!suiteRunning || suiteIdx >= suiteSteps.length) {
+          finishSuite();
+          return;
+        }
+        const s = suiteSteps[suiteIdx];
+        el("suiteStatus").textContent = `Đang chạy ${suiteIdx + 1}/${suiteSteps.length}: ${s.cmd}`;
+        lastSentWasAutoStat = false;
+        addLog(`TX -> ${s.cmd}  (${s.name})`, "log-tx");
+        enqueueWrite(s.cmd);
+
+        clearTimeout(suiteTimer);
+        const tmo = s.cmd.startsWith("TEST BURST") ? 12000 : 6000;
+        suiteTimer = setTimeout(() => {
+          if (!suiteRunning) return;
+          suiteFail++;
+          addLog(`[SUITE][FAIL] ${s.name} -> TIMEOUT`, "log-fail");
+          suiteIdx++;
+          setTimeout(runSuiteStep, 250);
+        }, tmo);
+      }
+
+      function handleSuiteResponse(payload) {
+        clearTimeout(suiteTimer);
+        const s = suiteSteps[suiteIdx];
+        if (payload.startsWith(s.expect)) {
+          suitePass++;
+          addLog(`[SUITE][PASS] ${s.name} -> ${payload}`, "log-pass");
+        } else {
+          suiteFail++;
+          addLog(`[SUITE][FAIL] ${s.name} | mong đợi '${s.expect}...' nhưng nhận '${payload}'`, "log-fail");
+        }
+        suiteIdx++;
+        setTimeout(runSuiteStep, 250);
+      }
+
+      function finishSuite() {
+        clearTimeout(suiteTimer);
+        suiteRunning = false;
+        el("btnRunSuite").textContent = "Chạy Test Suite tự động (12 bước)";
+        const summary = `Kết quả Test Suite: ${suitePass}/${suiteSteps.length} PASS, ${suiteFail} FAIL`;
+        el("suiteStatus").textContent = summary;
+        addLog(`========== ${summary} ==========`, suiteFail === 0 ? "log-pass" : "log-fail");
+      }
+
+      function stopSuite() {
+        if (!suiteRunning) return;
+        clearTimeout(suiteTimer);
+        suiteRunning = false;
+        el("btnRunSuite").textContent = "Chạy Test Suite tự động (12 bước)";
+        el("suiteStatus").textContent = "Test Suite đã dừng.";
+        addLog("[SUITE] Đã dừng.", "log-sys");
+      }
+
+      /* Wire UI controls */
+      el("btnConnect").addEventListener("click", () => connectBle(false));
+      el("btnScanAll").addEventListener("click", () => connectBle(true));
+      el("btnDisconnect").addEventListener("click", disconnectBle);
+
+      document.querySelectorAll("button[data-cmd]").forEach((btn) => {
+        btn.addEventListener("click", () => sendUserCommand(btn.getAttribute("data-cmd")));
+      });
+
+      el("btnStart1").addEventListener("click", () => {
+        const d = el("dur1").value.trim();
+        sendUserCommand(d ? `START 1 ${d}` : "START 1");
+      });
+      el("btnStart2").addEventListener("click", () => {
+        const d = el("dur2").value.trim();
+        sendUserCommand(d ? `START 2 ${d}` : "START 2");
+      });
+      el("btnBurst").addEventListener("click", () => {
+        const n = el("burstCnt").value.trim();
+        sendUserCommand(n ? `TEST BURST ${n}` : "TEST BURST 20");
+      });
+      el("btnRunSuite").addEventListener("click", () => {
+        suiteRunning ? stopSuite() : startSuite();
+      });
+
+      const sendRaw = () => {
+        const v = el("rawCmd").value.trim();
+        if (v) {
+          sendUserCommand(v);
+          el("rawCmd").value = "";
+        }
+      };
+      el("btnSendRaw").addEventListener("click", sendRaw);
+      el("rawCmd").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") sendRaw();
+      });
+
+      el("cbAutoSync").addEventListener("change", (e) => {
+        addLog(`[SYNC] Auto-Sync 2 chiều: ${e.target.checked ? "BẬT" : "TẮT"}`, "log-sync");
+      });
+
+      el("btnClearLog").addEventListener("click", () => {
+        rawLogLines.length = 0;
+        consoleEl.innerHTML = "";
+      });
+      el("btnCopyLog").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(rawLogLines.join("\n"));
+          addLog("[SYS] Đã copy log vào clipboard.", "log-sys");
+        } catch (_) {
+          addLog("[SYS] Không copy tự động được — hãy bấm Tải .txt hoặc bôi đen log.", "log-sys");
+        }
+      });
+      el("btnDownloadLog").addEventListener("click", () => {
+        const blob = new Blob([rawLogLines.join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `laundry-ble-log-${Date.now()}.txt`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      addLog("Sẵn sàng. Nhấn 'Kết nối LAUNDRY_BLE' để bắt đầu (iPhone: mở bằng Bluefy; PC/Android: Chrome).", "log-sys");
+    })();
+  </script>
+</body>
+</html>

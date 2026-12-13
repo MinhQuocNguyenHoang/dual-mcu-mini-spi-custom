@@ -62,6 +62,20 @@ ESP_PORT=/dev/ttyUSB0 ./build.sh esp fm
 
 Xem đầy đủ tùy chọn bằng `./build.sh help`.
 
+## App Web BLE (iPhone / Android / Laptop — `app/web_ble/index.html`)
+Bản giao diện web 1 file duy nhất ([app/web_ble/index.html](app/web_ble/index.html)) dùng Web Bluetooth API, hỗ trợ đầy đủ **đồng bộ 2 chiều (nút bấm STM32 ↔ App)**, điều khiển 2 máy giặt `M1`/`M2`, 6 nút Fault Injection, 4 nút test lỗi, **Test Suite tự động 12 bước** và xuất file log `.txt`:
+
+- **Trên iPhone (iOS):**
+  1. Push code lên GitHub và bật **Settings → Pages → Source: GitHub Actions** (1 lần duy nhất).
+  2. Tải app miễn phí **Bluefy – Web BLE Browser** trên App Store.
+  3. Mở link `https://minhquocnguyenhoang.github.io/dual-mcu-mini-spi-custom/` trong **Bluefy** → bấm **Kết nối LAUNDRY_BLE**.
+- **Trên Laptop / Android (Chrome/Edge):**
+  - Mở link GitHub Pages trên, hoặc chạy local ngay bằng:
+    ```bash
+    python3 -m http.server 8080 -d app/web_ble
+    # Sau đó mở Chrome truy cập: http://localhost:8080
+    ```
+
 ## App Android BLE (`app/android_ble/`)
 Dự án có kèm ứng dụng Android gốc ([app/android_ble/](app/android_ble/)) kết nối trực tiếp tới `LAUNDRY_BLE` với đầy đủ:
 - **Đồng bộ 2 chiều (App ↔ Nút bấm STM32):** Tự động đồng bộ `STAT` mỗi `1.5s` (có thể bật/tắt), nhấn nút vật lý trên STM32 sẽ cập nhật trạng thái/đếm ngược lên điện thoại và ngược lại.
