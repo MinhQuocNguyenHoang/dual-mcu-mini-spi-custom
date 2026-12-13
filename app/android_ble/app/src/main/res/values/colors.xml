@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_page">#F4F6FA</color>
+    <color name="bg_card">#FFFFFF</color>
+    <color name="border_card">#DDE3EE</color>
+    <color name="text_primary">#141C2B</color>
+    <color name="text_secondary">#5A677D</color>
+
+    <color name="accent_blue">#1D63ED</color>
+    <color name="accent_red">#D93025</color>
+    <color name="accent_green">#188038</color>
+    <color name="accent_purple">#7B1FA2</color>
+    <color name="accent_gray">#616E82</color>
+
+    <color name="state_idle_bg">#E6F4EA</color>
+    <color name="state_idle_fg">#137333</color>
+    <color name="state_booked_bg">#FCE8E6</color>
+    <color name="state_booked_fg">#C5221F</color>
+    <color name="state_wash_bg">#E8F0FE</color>
+    <color name="state_wash_fg">#1967D2</color>
+    <color name="state_done_bg">#F3E8FD</color>
+    <color name="state_done_fg">#7627BB</color>
+
+    <color name="console_bg">#111827</color>
+    <color name="console_fg">#E5E7EB</color>
+</resources>

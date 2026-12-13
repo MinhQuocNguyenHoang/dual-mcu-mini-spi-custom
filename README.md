@@ -62,6 +62,16 @@ ESP_PORT=/dev/ttyUSB0 ./build.sh esp fm
 
 Xem đầy đủ tùy chọn bằng `./build.sh help`.
 
+## App Android BLE (`app/android_ble/`)
+Dự án có kèm ứng dụng Android gốc ([app/android_ble/](app/android_ble/)) kết nối trực tiếp tới `LAUNDRY_BLE` với đầy đủ:
+- **Đồng bộ 2 chiều (App ↔ Nút bấm STM32):** Tự động đồng bộ `STAT` mỗi `1.5s` (có thể bật/tắt), nhấn nút vật lý trên STM32 sẽ cập nhật trạng thái/đếm ngược lên điện thoại và ngược lại.
+- **Điều khiển đầy đủ 2 máy giặt (`M1`, `M2`):** `BOOK`, `START [5..240s]`, `EXT +10s`, `CANCEL`, `RESET`, `PING`, `STAT`.
+- **Bộ test giao thức SPI đầy đủ:** 6 nút Fault Injection (`TEST CRC`, `TEST IDEMP`, `TEST NOISE`, `TEST VER`, `TEST CMD`, `TEST BURST`), test chặn lệnh sai (`BOOK 0/3`, `START 1 2`, `FOO`), gửi lệnh raw tùy ý, nút **Chạy Test Suite tự động (12 bước)** và khung log TX/RX có nút Copy.
+
+**Cách xuất file `.apk` cài lên điện thoại:**
+- **Cách 1 (Không cần cài Android Studio/JDK — dùng GitHub Actions):** Push code lên GitHub → vào tab **Actions** → chọn workflow **Build Android BLE Test APK** → tải artifact `laundry-ble-debug-apk` chứa file `laundry-ble-debug.apk`.
+- **Cách 2 (Build trực tiếp trên máy có Android Studio / JDK 17 + Android SDK):** Mở thư mục `app/android_ble/` bằng Android Studio rồi chọn *Build → Build APK(s)* (hoặc chạy `gradle -p app/android_ble assembleDebug`), file APK nằm ở `app/android_ble/app/build/outputs/apk/debug/app-debug.apk`.
+
 ## Lệnh Build & Test thủ công
 ```bash
 # 1. Host Self-Test (C99 thuần, 0 thư viện ngoài — do Dev 3 triển khai trong tests/)
