@@ -11,10 +11,10 @@
 extern "C" {
 #endif
 
-/* Laundry command bounds (3 washers) */
+/* Laundry command bounds (2 washers) */
 #define BLE_CMD_MAX_LEN         (32U)
 #define BLE_MACHINE_ID_MIN      (1U)
-#define BLE_MACHINE_ID_MAX      (3U)
+#define BLE_MACHINE_ID_MAX      (2U)
 #define BLE_WASH_DUR_MIN_SEC    (5U)
 #define BLE_WASH_DUR_MAX_SEC    (240U)
 #define BLE_EXTEND_STEP_SEC     (10U)

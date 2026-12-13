@@ -9,16 +9,19 @@ typedef struct {
 } gpio_pin_t;
 
 static const gpio_pin_t rgb_pins[HAL_LAUNDRY_MACHINE_COUNT][3] = {
-    { {GPIOA, 0},  {GPIOA, 1},  {GPIOA, 2}  }, /* Washer 1: PA0(R), PA1(G), PA2(B) */
-    { {GPIOB, 12}, {GPIOB, 13}, {GPIOB, 14} }, /* Washer 2: PB12(R), PB13(G), PB14(B) */
-    { {GPIOB, 1},  {GPIOB, 10}, {GPIOB, 11} }  /* Washer 3: PB1(R), PB10(G), PB11(B) */
+    { {GPIOB, 5},  {GPIOB, 8},  {GPIOB, 9}  }, /* Washer 1: PB5(R), PB8(G), PB9(B) */
+    { {GPIOB, 12}, {GPIOB, 13}, {GPIOB, 14} }  /* Washer 2: PB12(R), PB13(G), PB14(B) */
 };
 
 static const gpio_pin_t btn_pins[HAL_LAUNDRY_MACHINE_COUNT] = {
-    {GPIOA, 3},  /* Washer 1 BTN: PA3 */
-    {GPIOB, 15}, /* Washer 2 BTN: PB15 */
-    {GPIOB, 8}   /* Washer 3 BTN: PB8 */
+    {GPIOB, 15}, /* Washer 1 BTN: PB15 */
+    {GPIOA, 8}   /* Washer 2 BTN: PA8 */
 };
+
+/* Trang thai mau mong muon & bien quet luan phien 0.5 ms (chung tro 3.3V) */
+static volatile uint8_t rgb_target[HAL_LAUNDRY_MACHINE_COUNT][3];
+static volatile uint8_t rgb_io_ready = 0;
+static uint8_t          rgb_mux_slot = 0;
 
 static void gpio_config_out_pp_2mhz(GPIO_TypeDef *port, uint8_t pin)
 {
@@ -63,8 +66,9 @@ void bsp_laundry_io_init(void)
         for (c = 0; c < 3; c++)
         {
             gpio_config_out_pp_2mhz(rgb_pins[m][c].port, rgb_pins[m][c].pin);
+            gpio_write_pin(rgb_pins[m][c].port, rgb_pins[m][c].pin, (BSP_RGB_ACTIVE_LOW != 0) ? 1 : 0);
+            rgb_target[m][c] = 0;
         }
-        hal_laundry_set_rgb(m, 0, 0, 0);
 
         gpio_config_in_pullup(btn_pins[m].port, btn_pins[m].pin);
     }
@@ -72,27 +76,56 @@ void bsp_laundry_io_init(void)
     /* PB2: Heartbeat LED trên board WeAct Studio (Active-High -> mặc định tắt = LOW) */
     gpio_config_out_pp_2mhz(GPIOB, 2);
     hal_laundry_set_heartbeat(0);
+    rgb_io_ready = 1;
+}
+
+void bsp_laundry_rgb_mux_tick(void)
+{
+    uint8_t total = (uint8_t)(HAL_LAUNDRY_MACHINE_COUNT * 3U);
+    uint8_t off_level = (BSP_RGB_ACTIVE_LOW != 0) ? 1U : 0U;
+    uint8_t on_level  = (BSP_RGB_ACTIVE_LOW != 0) ? 0U : 1U;
+    uint8_t m;
+    uint8_t c;
+    uint8_t step;
+
+    if (rgb_io_ready == 0)
+    {
+        return;
+    }
+
+    /* Tat toan bo kenh truoc khi bat duy nhat 1 kenh -> khong bi sut ap chung tro */
+    for (m = 0; m < HAL_LAUNDRY_MACHINE_COUNT; m++)
+    {
+        for (c = 0; c < 3; c++)
+        {
+            gpio_write_pin(rgb_pins[m][c].port, rgb_pins[m][c].pin, off_level);
+        }
+    }
+
+    for (step = 0; step < total; step++)
+    {
+        uint8_t idx = (uint8_t)((rgb_mux_slot + step) % total);
+        m = (uint8_t)(idx / 3U);
+        c = (uint8_t)(idx % 3U);
+        if (rgb_target[m][c] != 0)
+        {
+            gpio_write_pin(rgb_pins[m][c].port, rgb_pins[m][c].pin, on_level);
+            rgb_mux_slot = (uint8_t)((idx + 1U) % total);
+            return;
+        }
+    }
 }
 
 void hal_laundry_set_rgb(uint8_t machine_idx, uint8_t r, uint8_t g, uint8_t b)
 {
-    uint8_t levels[3];
-    uint8_t c;
-
     if (machine_idx >= HAL_LAUNDRY_MACHINE_COUNT)
     {
         return;
     }
 
-    levels[0] = (r != 0) ? 1 : 0;
-    levels[1] = (g != 0) ? 1 : 0;
-    levels[2] = (b != 0) ? 1 : 0;
-
-    for (c = 0; c < 3; c++)
-    {
-        uint8_t pin_high = (BSP_RGB_ACTIVE_LOW != 0) ? (uint8_t)(levels[c] == 0) : levels[c];
-        gpio_write_pin(rgb_pins[machine_idx][c].port, rgb_pins[machine_idx][c].pin, pin_high);
-    }
+    rgb_target[machine_idx][0] = (r != 0) ? 1U : 0U;
+    rgb_target[machine_idx][1] = (g != 0) ? 1U : 0U;
+    rgb_target[machine_idx][2] = (b != 0) ? 1U : 0U;
 }
 
 uint8_t hal_laundry_read_button(uint8_t machine_idx)

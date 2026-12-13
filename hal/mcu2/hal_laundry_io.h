@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define HAL_LAUNDRY_MACHINE_COUNT (3)
+#define HAL_LAUNDRY_MACHINE_COUNT (2)
 
 /* Set RGB LED output for machine index 0..2 (1 = color channel ON, 0 = OFF) */
 void hal_laundry_set_rgb(uint8_t machine_idx, uint8_t r, uint8_t g, uint8_t b);

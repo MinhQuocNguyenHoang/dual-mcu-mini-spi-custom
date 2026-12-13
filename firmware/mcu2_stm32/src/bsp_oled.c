@@ -1,11 +1,17 @@
 #include <stddef.h>
 #include "bsp_oled.h"
 #include "bsp_i2c_bus.h"
+#include "hal_time.h"
 #include "spi_proto.h"
 #define OLED_WIDTH  (128)
 #define OLED_HEIGHT (64)
 #define OLED_PAGES  (8)
-static uint8_t s_oled_present = 0;
+static uint8_t  s_oled_present = 0;
+static uint8_t  s_oled_fb[OLED_PAGES][OLED_WIDTH];
+static uint8_t  s_oled_prev_fb[OLED_PAGES][OLED_WIDTH];
+static uint8_t  s_oled_fb_synced = 0;
+static uint8_t  s_anim_frame     = 0;
+static uint32_t s_last_anim_ms   = 0;
 /* Font 5x7 cho các ký tự cần dùng: ' ', '-', ':', '0'..'9', 'A'..'Z', 's' */
 static const uint8_t font5x7[][5] = {
     {0x00, 0x00, 0x00, 0x00, 0x00}, /* 0: ' ' */
@@ -123,45 +129,6 @@ static void oled_clear_all(void)
         oled_draw_line_text(page, "");
     }
 }
-static void u8_to_time_str(uint8_t val, char *buf)
-{
-    if (val >= 100)
-    {
-        buf[0] = (char)('0' + (val / 100));
-        buf[1] = (char)('0' + ((val / 10) % 10));
-        buf[2] = (char)('0' + (val % 10));
-    }
-    else if (val >= 10)
-    {
-        buf[0] = ' ';
-        buf[1] = (char)('0' + (val / 10));
-        buf[2] = (char)('0' + (val % 10));
-    }
-    else
-    {
-        buf[0] = ' ';
-        buf[1] = ' ';
-        buf[2] = (char)('0' + val);
-    }
-    buf[3] = ' ';
-    buf[4] = 's';
-}
-static const char *state_label(uint8_t st)
-{
-    switch (st)
-    {
-    case LAUNDRY_ST_IDLE:
-        return "IDLE   ";
-    case LAUNDRY_ST_BOOKED:
-        return "BOOKED ";
-    case LAUNDRY_ST_WASHING:
-        return "WASHING";
-    case LAUNDRY_ST_DONE:
-        return "DONE   ";
-    default:
-        return "UNKNOWN";
-    }
-}
 void bsp_oled_init(void)
 {
     static const uint8_t init_cmds[] = {
@@ -209,51 +176,366 @@ void hal_oled_show_splash(void)
     {
         return;
     }
+    s_oled_fb_synced = 0;
     oled_clear_all();
     oled_draw_line_text(0, "SMART LAUNDRY");
-    oled_draw_line_text(2, "MCU2 STM32F103");
+    oled_draw_line_text(2, "NHOM 9 - STM32");
     oled_draw_line_text(4, "READY...");
 }
+
+/* --- Ham ve do hoa 128x64 (so nguyen, khong float) cho 2 may giat + NHOM 9 --- */
+static void fb_clear(void)
+{
+    uint8_t p;
+    uint8_t x;
+    for (p = 0; p < OLED_PAGES; p++)
+    {
+        for (x = 0; x < OLED_WIDTH; x++)
+        {
+            s_oled_fb[p][x] = 0x00;
+        }
+    }
+}
+
+static void fb_set_pixel(int16_t x, int16_t y, uint8_t on)
+{
+    uint8_t mask;
+    if ((x < 0) || (x >= OLED_WIDTH) || (y < 0) || (y >= OLED_HEIGHT))
+    {
+        return;
+    }
+    mask = (uint8_t)(1U << (y & 7));
+    if (on != 0)
+    {
+        s_oled_fb[y >> 3][x] |= mask;
+    }
+    else
+    {
+        s_oled_fb[y >> 3][x] &= (uint8_t)(~mask);
+    }
+}
+
+static void fb_hline(int16_t x, int16_t y, int16_t len, uint8_t on)
+{
+    int16_t i;
+    for (i = 0; i < len; i++)
+    {
+        fb_set_pixel((int16_t)(x + i), y, on);
+    }
+}
+
+static void fb_vline(int16_t x, int16_t y, int16_t len, uint8_t on)
+{
+    int16_t i;
+    for (i = 0; i < len; i++)
+    {
+        fb_set_pixel(x, (int16_t)(y + i), on);
+    }
+}
+
+static void fb_rect(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t on)
+{
+    fb_hline(x, y, w, on);
+    fb_hline(x, (int16_t)(y + h - 1), w, on);
+    fb_vline(x, y, h, on);
+    fb_vline((int16_t)(x + w - 1), y, h, on);
+}
+
+static void fb_fill_rect(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t on)
+{
+    int16_t yy;
+    for (yy = y; yy < (y + h); yy++)
+    {
+        fb_hline(x, yy, w, on);
+    }
+}
+
+static void fb_circle(int16_t cx, int16_t cy, int16_t r)
+{
+    int16_t x   = r;
+    int16_t y   = 0;
+    int16_t err = (int16_t)(1 - r);
+    while (x >= y)
+    {
+        fb_set_pixel((int16_t)(cx + x), (int16_t)(cy + y), 1);
+        fb_set_pixel((int16_t)(cx + y), (int16_t)(cy + x), 1);
+        fb_set_pixel((int16_t)(cx - y), (int16_t)(cy + x), 1);
+        fb_set_pixel((int16_t)(cx - x), (int16_t)(cy + y), 1);
+        fb_set_pixel((int16_t)(cx - x), (int16_t)(cy - y), 1);
+        fb_set_pixel((int16_t)(cx - y), (int16_t)(cy - x), 1);
+        fb_set_pixel((int16_t)(cx + y), (int16_t)(cy - x), 1);
+        fb_set_pixel((int16_t)(cx + x), (int16_t)(cy - y), 1);
+        y++;
+        if (err < 0)
+        {
+            err = (int16_t)(err + 2 * y + 1);
+        }
+        else
+        {
+            x--;
+            err = (int16_t)(err + 2 * (y - x + 1));
+        }
+    }
+}
+
+static void fb_draw_text(int16_t x, int16_t y, const char *str, uint8_t on)
+{
+    uint8_t idx = 0;
+    while (str[idx] != '\0')
+    {
+        uint8_t g = glyph_index(str[idx]);
+        uint8_t c;
+        uint8_t b;
+        for (c = 0; c < 5; c++)
+        {
+            uint8_t bits = font5x7[g][c];
+            for (b = 0; b < 7; b++)
+            {
+                if ((bits & (uint8_t)(1U << b)) != 0)
+                {
+                    fb_set_pixel((int16_t)(x + (int16_t)(idx * 6) + c), (int16_t)(y + b), on);
+                }
+            }
+        }
+        idx++;
+    }
+}
+
+static uint8_t append_u8_sec(char *buf, uint8_t pos, uint8_t val)
+{
+    if (val >= 100)
+    {
+        buf[pos++] = (char)('0' + (val / 100));
+        buf[pos++] = (char)('0' + ((val / 10) % 10));
+        buf[pos++] = (char)('0' + (val % 10));
+    }
+    else if (val >= 10)
+    {
+        buf[pos++] = (char)('0' + (val / 10));
+        buf[pos++] = (char)('0' + (val % 10));
+    }
+    else
+    {
+        buf[pos++] = (char)('0' + val);
+    }
+    buf[pos++] = 's';
+    buf[pos]   = '\0';
+    return pos;
+}
+
+static void fb_draw_washer(int16_t panel_x, uint8_t id, uint8_t state, uint8_t rem_sec, uint8_t anim)
+{
+    char    label[12];
+    uint8_t len = 0;
+    int16_t tx;
+    int16_t wx = (int16_t)(panel_x + 13);
+    int16_t wy = 20;
+    int16_t ww = 36;
+    int16_t wh = 39;
+    int16_t cx = (int16_t)(wx + 18);
+    int16_t cy = (int16_t)(wy + 24);
+    uint8_t blink_on = (uint8_t)(((anim & 2U) == 0U) ? 1U : 0U);
+
+    /* Nhan trang thai & dem nguoc ngay duoi thanh tieu de (y = 11..17) */
+    label[len++] = 'M';
+    label[len++] = (char)('0' + id);
+    label[len++] = ':';
+    if (state == LAUNDRY_ST_IDLE)
+    {
+        label[len++] = 'F'; label[len++] = 'R'; label[len++] = 'E'; label[len++] = 'E';
+        label[len]   = '\0';
+    }
+    else if (state == LAUNDRY_ST_BOOKED)
+    {
+        label[len++] = 'B'; label[len++] = 'K'; label[len++] = ' ';
+        len = append_u8_sec(label, len, rem_sec);
+    }
+    else if (state == LAUNDRY_ST_WASHING)
+    {
+        len = append_u8_sec(label, len, rem_sec);
+    }
+    else
+    {
+        label[len++] = 'D'; label[len++] = 'O'; label[len++] = 'N'; label[len++] = 'E';
+        label[len]   = '\0';
+    }
+    tx = (int16_t)(panel_x + (62 - (int16_t)(len * 6)) / 2);
+    fb_draw_text(tx, 11, label, 1);
+
+    /* Vo may giat cua ngang bo goc (36x39 px) + 2 chan de */
+    fb_hline((int16_t)(wx + 2), wy, (int16_t)(ww - 4), 1);
+    fb_hline((int16_t)(wx + 2), (int16_t)(wy + wh - 1), (int16_t)(ww - 4), 1);
+    fb_vline(wx, (int16_t)(wy + 2), (int16_t)(wh - 4), 1);
+    fb_vline((int16_t)(wx + ww - 1), (int16_t)(wy + 2), (int16_t)(wh - 4), 1);
+    fb_set_pixel((int16_t)(wx + 1), (int16_t)(wy + 1), 1);
+    fb_set_pixel((int16_t)(wx + ww - 2), (int16_t)(wy + 1), 1);
+    fb_set_pixel((int16_t)(wx + 1), (int16_t)(wy + wh - 2), 1);
+    fb_set_pixel((int16_t)(wx + ww - 2), (int16_t)(wy + wh - 2), 1);
+
+    fb_fill_rect((int16_t)(wx + 4), (int16_t)(wy + wh), 5, 2, 1);
+    fb_fill_rect((int16_t)(wx + ww - 9), (int16_t)(wy + wh), 5, 2, 1);
+
+    /* Bang dieu khien tren: khay bot giat + 2 den bao + num xoay */
+    fb_hline((int16_t)(wx + 1), (int16_t)(wy + 9), (int16_t)(ww - 2), 1);
+    fb_rect((int16_t)(wx + 4), (int16_t)(wy + 3), 10, 4, 1);
+    fb_set_pixel((int16_t)(wx + 18), (int16_t)(wy + 4), 1);
+    fb_set_pixel((int16_t)(wx + 18), (int16_t)(wy + 5), 1);
+    fb_set_pixel((int16_t)(wx + 21), (int16_t)(wy + 4), 1);
+    fb_set_pixel((int16_t)(wx + 21), (int16_t)(wy + 5), 1);
+    fb_circle((int16_t)(wx + 29), (int16_t)(wy + 5), 2);
+
+    /* Cua kinh tron 2 vien + tay nam cua */
+    fb_circle(cx, cy, 11);
+    fb_circle(cx, cy, 9);
+    fb_vline((int16_t)(cx + 9), (int16_t)(cy - 2), 5, 1);
+    fb_vline((int16_t)(cx + 10), (int16_t)(cy - 2), 5, 1);
+
+    /* Hoat anh ben trong long giat theo trang thai */
+    if (state == LAUNDRY_ST_IDLE)
+    {
+        /* Trong sach + anh phan chieu mat kinh */
+        fb_set_pixel((int16_t)(cx - 5), (int16_t)(cy - 4), 1);
+        fb_set_pixel((int16_t)(cx - 4), (int16_t)(cy - 5), 1);
+        fb_set_pixel((int16_t)(cx - 3), (int16_t)(cy - 5), 1);
+        fb_set_pixel((int16_t)(cx - 5), (int16_t)(cy - 3), 1);
+    }
+    else if (state == LAUNDRY_ST_BOOKED)
+    {
+        /* O khoa giu cho nhap nhay */
+        if (blink_on != 0)
+        {
+            fb_hline((int16_t)(cx - 2), (int16_t)(cy - 5), 5, 1);
+            fb_vline((int16_t)(cx - 2), (int16_t)(cy - 4), 3, 1);
+            fb_vline((int16_t)(cx + 2), (int16_t)(cy - 4), 3, 1);
+            fb_fill_rect((int16_t)(cx - 4), (int16_t)(cy - 1), 9, 6, 1);
+            fb_set_pixel(cx, (int16_t)(cy + 1), 0);
+            fb_set_pixel(cx, (int16_t)(cy + 2), 0);
+            fb_set_pixel(cx, (int16_t)(cy + 3), 0);
+        }
+    }
+    else if (state == LAUNDRY_ST_WASHING)
+    {
+        /* Hoat anh 4 frame song nuoc + bot xoay trong long giat */
+        uint8_t f = (uint8_t)(anim & 3U);
+        int16_t dx;
+        int16_t yy;
+        for (dx = -6; dx <= 6; dx++)
+        {
+            int16_t wave_y = (int16_t)(cy + 2 + ((((dx + (int16_t)(f * 2)) & 3) < 2) ? 0 : 1));
+            for (yy = wave_y; yy <= (cy + 6); yy++)
+            {
+                int16_t dy = (int16_t)(yy - cy);
+                if ((dx * dx + dy * dy) <= 49)
+                {
+                    fb_set_pixel((int16_t)(cx + dx), yy, 1);
+                }
+            }
+        }
+        if (f == 0)
+        {
+            fb_hline((int16_t)(cx - 4), (int16_t)(cy - 2), 4, 1);
+            fb_set_pixel((int16_t)(cx + 3), (int16_t)(cy - 4), 1);
+            fb_set_pixel((int16_t)(cx - 2), (int16_t)(cy - 5), 1);
+        }
+        else if (f == 1)
+        {
+            fb_vline(cx, (int16_t)(cy - 5), 4, 1);
+            fb_set_pixel((int16_t)(cx + 4), (int16_t)(cy - 2), 1);
+            fb_set_pixel((int16_t)(cx - 4), (int16_t)(cy - 3), 1);
+        }
+        else if (f == 2)
+        {
+            fb_hline((int16_t)(cx + 1), (int16_t)(cy - 2), 4, 1);
+            fb_set_pixel((int16_t)(cx - 3), (int16_t)(cy - 4), 1);
+            fb_set_pixel((int16_t)(cx + 2), (int16_t)(cy - 5), 1);
+        }
+        else
+        {
+            fb_set_pixel((int16_t)(cx - 3), (int16_t)(cy - 1), 1);
+            fb_set_pixel((int16_t)(cx - 2), (int16_t)(cy - 2), 1);
+            fb_set_pixel((int16_t)(cx - 1), (int16_t)(cy - 3), 1);
+            fb_set_pixel((int16_t)(cx + 3), (int16_t)(cy - 4), 1);
+            fb_set_pixel((int16_t)(cx + 1), (int16_t)(cy - 5), 1);
+        }
+    }
+    else
+    {
+        /* Dau tich hoan thanh nhap nhay */
+        if (blink_on != 0)
+        {
+            int16_t k;
+            for (k = 0; k < 4; k++)
+            {
+                fb_set_pixel((int16_t)(cx - 5 + k), (int16_t)(cy + k), 1);
+                fb_set_pixel((int16_t)(cx - 5 + k), (int16_t)(cy + k + 1), 1);
+            }
+            for (k = 0; k < 7; k++)
+            {
+                fb_set_pixel((int16_t)(cx - 2 + k), (int16_t)(cy + 3 - k), 1);
+                fb_set_pixel((int16_t)(cx - 2 + k), (int16_t)(cy + 4 - k), 1);
+            }
+        }
+    }
+}
+
+static void fb_flush_dirty_pages(void)
+{
+    uint8_t pkt[1 + OLED_WIDTH];
+    uint8_t page;
+    uint8_t x;
+
+    pkt[0] = 0x40;
+    for (page = 0; page < OLED_PAGES; page++)
+    {
+        uint8_t dirty = (s_oled_fb_synced == 0) ? 1U : 0U;
+        for (x = 0; x < OLED_WIDTH; x++)
+        {
+            if (s_oled_fb[page][x] != s_oled_prev_fb[page][x])
+            {
+                dirty = 1U;
+            }
+            pkt[1 + x] = s_oled_fb[page][x];
+        }
+        if (dirty != 0)
+        {
+            oled_set_cursor(page, 0);
+            (void)bsp_i2c_write(OLED_SSD1306_I2C_ADDR, pkt, sizeof(pkt));
+            for (x = 0; x < OLED_WIDTH; x++)
+            {
+                s_oled_prev_fb[page][x] = s_oled_fb[page][x];
+            }
+        }
+    }
+    s_oled_fb_synced = 1;
+}
+
 void hal_oled_render_laundry(const hal_oled_view_t *view)
 {
-    char    line[22];
-    uint8_t i;
+    uint32_t now_ms;
+
     if ((s_oled_present == 0) || (view == NULL))
     {
         return;
     }
-    /* Page 0: Tiêu đề gọn */
-    oled_draw_line_text(0, "LAUNDRY STATUS");
-    /* Page 2, 4, 6: Trạng thái 3 máy M1..M3 */
-    for (i = 0; i < 3; i++)
-    {
-        const char *st_str = state_label(view->state[i]);
-        uint8_t     k;
-        /* Format: "M1: BOOKED   30 s" */
-        line[0] = 'M';
-        line[1] = (char)('1' + i);
-        line[2] = ':';
-        line[3] = ' ';
-        for (k = 0; k < 7; k++)
-        {
-            line[4 + k] = st_str[k];
-        }
-        line[11] = ' ';
 
-        if ((view->state[i] == LAUNDRY_ST_BOOKED) ||
-            (view->state[i] == LAUNDRY_ST_WASHING))
-        {
-            u8_to_time_str(view->rem_sec[i], &line[12]);
-            line[17] = '\0';
-        }
-        else
-        {
-            line[12] = ' ';
-            line[13] = '-';
-            line[14] = '-';
-            line[15] = '-';
-            line[16] = '\0';
-        }
-        oled_draw_line_text((uint8_t)(2 + (i * 2)), line);
+    now_ms = hal_time_get_ms();
+    if ((uint32_t)(now_ms - s_last_anim_ms) >= 250U)
+    {
+        s_last_anim_ms = now_ms;
+        s_anim_frame   = (uint8_t)((s_anim_frame + 1U) & 3U);
     }
+
+    fb_clear();
+
+    /* Thanh tieu de dao mau (nen trang, chu den): LAUNDRY KTX - NHOM 9 */
+    fb_fill_rect(0, 0, OLED_WIDTH, 9, 1);
+    fb_draw_text(4, 1, "LAUNDRY KTX - NHOM 9", 0);
+
+    /* Vach ngan doc giua M1 va M2 */
+    fb_vline(63, 9, 55, 1);
+
+    fb_draw_washer(0,  1, view->state[0], view->rem_sec[0], s_anim_frame);
+    fb_draw_washer(65, 2, view->state[1], view->rem_sec[1], s_anim_frame);
+
+    fb_flush_dirty_pages();
 }

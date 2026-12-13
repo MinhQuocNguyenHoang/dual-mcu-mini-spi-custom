@@ -1,10 +1,17 @@
 #include "bsp_rcc_systick.h"
+#include "bsp_laundry_io.h"
 #include "hal_time.h"
 #include "stm32f1xx.h"
 static volatile uint32_t tick_ms;
+static volatile uint8_t  half_ms_toggle;
 void SysTick_Handler(void)
 {
-    tick_ms++;
+    half_ms_toggle ^= 1U;
+    if (half_ms_toggle == 0U)
+    {
+        tick_ms++;
+    }
+    bsp_laundry_rgb_mux_tick();
 }
 uint32_t hal_time_get_ms(void)
 {
@@ -12,7 +19,7 @@ uint32_t hal_time_get_ms(void)
 }
 void bsp_systick_init(void)
 {
-    if (SysTick_Config(BSP_SYSCLK_HZ / 1000) != 0) /*số tick = BSP_SYSCLK_HZ / 1000 (1 ms)*/
+    if (SysTick_Config(BSP_SYSCLK_HZ / 2000) != 0) /* 0.5 ms tick: quet RGB 0.5 ms, tick_ms giu dung 1 ms */
     {
         while (1)
         {

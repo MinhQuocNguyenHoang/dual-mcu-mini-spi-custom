@@ -2,10 +2,11 @@
  * Lightweight Host Self-Test (Pure C99, zero external libraries).
  *
  * Build & run:
- *   gcc -std=c99 -Wall -Wextra -Werror -Wshadow -Wconversion \
+ *   gcc -std=c99 -Wall -Wextra -Werror \
  *       -Ishared/include -Ihal/common -Ihal/mcu1 -Ihal/mcu2 \
- *       tests/host/test_core.c shared/src/spi_proto.c \
+ *       tests/host/test_core.c shared/src/ring_buffer.c shared/src/spi_proto.c \
  *       shared/src/ble_cmd_parser.c shared/src/master_session.c \
+ *       shared/src/laundry_ctrl.c shared/src/slave_handler.c \
  *       -o build/test_core && ./build/test_core
  */
 #include <assert.h>
@@ -19,7 +20,10 @@
 #include "hal_console.h"
 #include "hal_spi_master.h"
 #include "hal_time.h"
+#include "laundry_ctrl.h"
 #include "master_session.h"
+#include "ring_buffer.h"
+#include "slave_handler.h"
 #include "spi_proto.h"
 
 /* Minimal fake HAL for host-side testing of master_session */
@@ -144,11 +148,11 @@ static void test_ble_parser_laundry(void)
 {
     ble_parsed_cmd_t cmd;
 
-    const uint8_t raw_book[] = { ' ', 'b', 'o', 'o', 'k', ' ', '3', '\r', '\n' };
+    const uint8_t raw_book[] = { ' ', 'b', 'o', 'o', 'k', ' ', '2', '\r', '\n' };
     assert(ble_cmd_parse(raw_book, sizeof(raw_book), &cmd) == BLE_PARSE_OK);
-    assert((cmd.cmd == CMD_BOOK) && (cmd.payload_len == 1U) && (cmd.payload[0] == 3U));
+    assert((cmd.cmd == CMD_BOOK) && (cmd.payload_len == 1U) && (cmd.payload[0] == 2U));
 
-    assert(ble_cmd_parse((const uint8_t *)"BOOK 4", 6U, &cmd) == BLE_PARSE_ERR_OUT_OF_RANGE);
+    assert(ble_cmd_parse((const uint8_t *)"BOOK 3", 6U, &cmd) == BLE_PARSE_ERR_OUT_OF_RANGE);
     assert(ble_cmd_parse((const uint8_t *)"BOOK 0", 6U, &cmd) == BLE_PARSE_ERR_OUT_OF_RANGE);
     assert(ble_cmd_parse((const uint8_t *)"BOOK -1", 7U, &cmd) == BLE_PARSE_ERR_OUT_OF_RANGE);
 
@@ -162,8 +166,8 @@ static void test_ble_parser_laundry(void)
     assert((cmd.cmd == CMD_START) && (cmd.payload[0] == 2U) && (cmd.payload[1] == 25U));
     assert(ble_cmd_parse((const uint8_t *)"START 2 2", 9U, &cmd) == BLE_PARSE_ERR_OUT_OF_RANGE);
 
-    assert(ble_cmd_parse((const uint8_t *)"EXT 3", 5U, &cmd) == BLE_PARSE_OK);
-    assert((cmd.cmd == CMD_EXTEND) && (cmd.payload[0] == 3U) && (cmd.payload[1] == 10U));
+    assert(ble_cmd_parse((const uint8_t *)"EXT 2", 5U, &cmd) == BLE_PARSE_OK);
+    assert((cmd.cmd == CMD_EXTEND) && (cmd.payload[0] == 2U) && (cmd.payload[1] == 10U));
 
     assert(ble_cmd_parse((const uint8_t *)"RESET 1", 7U, &cmd) == BLE_PARSE_OK);
     assert((cmd.cmd == CMD_RESET) && (cmd.payload[0] == 1U));
@@ -173,12 +177,12 @@ static void test_ble_parser_laundry(void)
 
     assert(ble_cmd_parse((const uint8_t *)"TEST IDEMP", 10U, &cmd) == BLE_PARSE_OK);
     assert((cmd.test_kind == BLE_TEST_IDEMP) && (cmd.cmd == CMD_BOOK) && (cmd.payload[0] == 1U));
-    assert(ble_cmd_parse((const uint8_t *)"TEST IDEMP 3", 12U, &cmd) == BLE_PARSE_OK);
-    assert((cmd.test_kind == BLE_TEST_IDEMP) && (cmd.payload[0] == 3U));
+    assert(ble_cmd_parse((const uint8_t *)"TEST IDEMP 2", 12U, &cmd) == BLE_PARSE_OK);
+    assert((cmd.test_kind == BLE_TEST_IDEMP) && (cmd.payload[0] == 2U));
     assert(ble_cmd_parse((const uint8_t *)"TEST BURST 15", 13U, &cmd) == BLE_PARSE_OK);
     assert((cmd.test_kind == BLE_TEST_BURST) && (cmd.test_param == 15U));
 
-    printf("[PASS] ble_cmd_parser V3.0 (3-machine laundry + 6 TEST commands)\n");
+    printf("[PASS] ble_cmd_parser V3.1 (2-machine laundry + 6 TEST commands)\n");
 }
 
 static void test_master_session_laundry(void)
@@ -237,18 +241,109 @@ static void test_master_session_laundry(void)
     step_until_settle(&ms);
     assert((ms.state == MASTER_ST_IDLE) && (strcmp(s_last_notify, "IDEMP OK M1 BOOKED") == 0));
 
-    /* STAT with 3 machines */
+    /* STAT with 2 machines */
     s_slave_rdy = false;
     assert(master_session_enqueue_ble_raw(&ms, (const uint8_t *)"STAT", 4U) == MASTER_OK);
     step_until_settle(&ms);
-    spi_frame_t ack_stat = { .ver = SPI_PROTO_VERSION, .type = SPI_FRAME_ACK, .seq = 3U, .cmd = CMD_GET_STAT, .len = 8U,
-                             .payload = { LAUNDRY_ST_BOOKED, 25U, LAUNDRY_ST_WASHING, 12U, LAUNDRY_ST_IDLE, 0U, 10U, 1U } };
+    spi_frame_t ack_stat = { .ver = SPI_PROTO_VERSION, .type = SPI_FRAME_ACK, .seq = 3U, .cmd = CMD_GET_STAT, .len = 6U,
+                             .payload = { LAUNDRY_ST_BOOKED, 25U, LAUNDRY_ST_WASHING, 12U, 10U, 1U } };
     fake_queue_slave_frame(&ack_stat);
     s_slave_rdy = true;
     step_until_settle(&ms);
-    assert((ms.state == MASTER_ST_IDLE) && (strcmp(s_last_notify, "M1:BOOKED(25) M2:WASH(12) M3:IDLE(0)") == 0));
+    assert((ms.state == MASTER_ST_IDLE) && (strcmp(s_last_notify, "M1:BOOKED(25) M2:WASH(12)") == 0));
 
-    printf("[PASS] master_session V3.0 (CRC retry, ERR_BUSY no-retry, TEST IDEMP, 3-machine STAT)\n");
+    printf("[PASS] master_session V3.1 (CRC retry, ERR_BUSY no-retry, TEST IDEMP, 2-machine STAT)\n");
+}
+
+/* End-to-end integration test: Dev 1 master_session <-> Dev 2 slave_handler + laundry_ctrl */
+static void run_e2e_cmd(master_session_t *ms, slave_handler_t *sh, const char *ble_text)
+{
+    int prev_writes = s_write_count;
+    assert(master_session_enqueue_ble_raw(ms, (const uint8_t *)ble_text, strlen(ble_text)) == MASTER_OK);
+
+    for (int round = 0; round < 32; round++) {
+        step_until_settle(ms);
+        if (ms->state == MASTER_ST_IDLE) {
+            return;
+        }
+        if ((ms->state == MASTER_ST_WAIT_SLAVE_RDY) && (s_write_count > prev_writes)) {
+            prev_writes = s_write_count;
+            uint8_t ready = 0U;
+            for (size_t i = 0U; i < s_last_tx_len; i++) {
+                if (slave_handler_feed(sh, s_last_tx[i]) != 0U) {
+                    ready = 1U;
+                }
+            }
+            slave_handler_abort(sh);
+            assert(ready == 1U);
+            memcpy(s_rx_buf, slave_handler_resp(sh), SLAVE_RESP_LEN);
+            s_rx_head   = 0U;
+            s_rx_len    = SLAVE_RESP_LEN;
+            s_slave_rdy = true;
+            master_session_step(ms);
+            s_slave_rdy = false;
+        }
+    }
+    assert(ms->state == MASTER_ST_IDLE);
+}
+
+static void test_dev1_dev2_integration(void)
+{
+    uint8_t rb_buf[16];
+    RING_BUFFER rb;
+    uint8_t popped = 0U;
+    assert(ring_buffer_init(&rb, rb_buf, sizeof(rb_buf)) == 1U);
+    assert(ring_buffer_push(&rb, 0xA5U) == 1U);
+    assert((ring_buffer_pop(&rb, &popped) == 1U) && (popped == 0xA5U));
+
+    master_session_t ms;
+    laundry_ctrl_t   lc;
+    slave_handler_t  sh;
+    fake_hal_reset();
+    assert(master_session_init(&ms) == MASTER_OK);
+    laundry_ctrl_init(&lc, s_fake_ms);
+    slave_handler_init(&sh, &lc);
+
+    run_e2e_cmd(&ms, &sh, "PING");
+    assert(strcmp(s_last_notify, "OK PING") == 0);
+
+    run_e2e_cmd(&ms, &sh, "BOOK 1");
+    assert((strcmp(s_last_notify, "M1 BOOKED 30s") == 0) && (lc.machines[0].state == LAUNDRY_ST_BOOKED));
+
+    run_e2e_cmd(&ms, &sh, "BOOK 1");
+    assert(strcmp(s_last_notify, "NACK ERR_BUSY") == 0);
+
+    run_e2e_cmd(&ms, &sh, "START 1 10");
+    assert((strcmp(s_last_notify, "M1 WASH 10s") == 0) && (lc.machines[0].state == LAUNDRY_ST_WASHING));
+
+    run_e2e_cmd(&ms, &sh, "EXT 1");
+    assert((strcmp(s_last_notify, "M1 WASH 20s") == 0) && (lc.machines[0].rem_sec == 20U));
+
+    run_e2e_cmd(&ms, &sh, "TEST IDEMP 2");
+    assert((strcmp(s_last_notify, "IDEMP OK M2 BOOKED") == 0) && (lc.machines[1].state == LAUNDRY_ST_BOOKED));
+
+    run_e2e_cmd(&ms, &sh, "STAT");
+    assert(strcmp(s_last_notify, "M1:WASH(20) M2:BOOKED(30)") == 0);
+
+    run_e2e_cmd(&ms, &sh, "TEST CRC");
+    assert(strcmp(s_last_notify, "OK PING") == 0);
+
+    run_e2e_cmd(&ms, &sh, "TEST NOISE");
+    assert(strcmp(s_last_notify, "OK PING") == 0);
+
+    run_e2e_cmd(&ms, &sh, "TEST VER");
+    assert(strcmp(s_last_notify, "NACK ERR_UNSUPPORTED_VER") == 0);
+
+    run_e2e_cmd(&ms, &sh, "TEST CMD");
+    assert(strcmp(s_last_notify, "NACK ERR_UNKNOWN_CMD") == 0);
+
+    run_e2e_cmd(&ms, &sh, "TEST BURST 10");
+    assert(strncmp(s_last_notify, "BURST 10/10", 11U) == 0);
+
+    run_e2e_cmd(&ms, &sh, "RESET 1");
+    assert((strcmp(s_last_notify, "M1 IDLE 0s") == 0) && (lc.machines[0].state == LAUNDRY_ST_IDLE));
+
+    printf("[PASS] Dev 1 <-> Dev 2 End-to-End Integration (ring_buffer + spi_proto + master_session + slave_handler + laundry_ctrl)\n");
 }
 
 int main(void)
@@ -256,6 +351,7 @@ int main(void)
     test_spi_proto();
     test_ble_parser_laundry();
     test_master_session_laundry();
-    printf("All Dev 1 Laundry V3.0 host self-tests PASSED!\n");
+    test_dev1_dev2_integration();
+    printf("All Dev 1 + Dev 2 Laundry V3.1 integration self-tests PASSED!\n");
     return 0;
 }

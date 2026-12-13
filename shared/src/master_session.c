@@ -238,28 +238,24 @@ static void handle_valid_response(master_session_t *ctx, const spi_frame_t *resp
             uint8_t t1     = (resp->len >= 2U) ? resp->payload[1] : 0U;
             uint8_t s2     = (resp->len >= 3U) ? resp->payload[2] : 0U;
             uint8_t t2     = (resp->len >= 4U) ? resp->payload[3] : 0U;
-            uint8_t s3     = (resp->len >= 5U) ? resp->payload[4] : 0U;
-            uint8_t t3     = (resp->len >= 6U) ? resp->payload[5] : 0U;
-            uint8_t rx_ok  = (resp->len >= 7U) ? resp->payload[6] : 0U;
-            uint8_t rx_err = (resp->len >= 8U) ? resp->payload[7] : 0U;
+            uint8_t rx_ok  = (resp->len >= 5U) ? resp->payload[4] : 0U;
+            uint8_t rx_err = (resp->len >= 6U) ? resp->payload[5] : 0U;
 
             snprintf(log_line, sizeof(log_line),
-                     "[%lums][STAT]   SEQ=%u M1=%s(%us) M2=%s(%us) M3=%s(%us) OK=%u ERR=%u RTT=%lums",
+                     "[%lums][STAT]   SEQ=%u M1=%s(%us) M2=%s(%us) OK=%u ERR=%u RTT=%lums",
                      (unsigned long)now_ms,
                      (unsigned)resp->seq,
                      spi_laundry_state_str(s1), (unsigned)t1,
                      spi_laundry_state_str(s2), (unsigned)t2,
-                     spi_laundry_state_str(s3), (unsigned)t3,
                      (unsigned)rx_ok,
                      (unsigned)rx_err,
                      (unsigned long)rtt_ms);
             hal_console_log(log_line);
 
             snprintf(notify_line, sizeof(notify_line),
-                     "M1:%s(%u) M2:%s(%u) M3:%s(%u)",
+                     "M1:%s(%u) M2:%s(%u)",
                      spi_laundry_state_str(s1), (unsigned)t1,
-                     spi_laundry_state_str(s2), (unsigned)t2,
-                     spi_laundry_state_str(s3), (unsigned)t3);
+                     spi_laundry_state_str(s2), (unsigned)t2);
             hal_ble_notify_status(notify_line);
             break;
         }

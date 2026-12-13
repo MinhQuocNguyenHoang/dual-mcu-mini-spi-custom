@@ -122,9 +122,9 @@ static void execute(slave_handler_t *h, uint8_t seq, uint8_t cmd, uint8_t len, c
             out[2U * i]      = (uint8_t)h->laundry->machines[i].state;
             out[2U * i + 1U] = h->laundry->machines[i].rem_sec;
         }
-        out[6] = h->rx_ok;
-        out[7] = h->rx_err;
-        build_resp(h, (uint8_t)SPI_FRAME_ACK, seq, cmd, out, 8U);
+        out[2U * LAUNDRY_MACHINE_COUNT]      = h->rx_ok;
+        out[2U * LAUNDRY_MACHINE_COUNT + 1U] = h->rx_err;
+        build_resp(h, (uint8_t)SPI_FRAME_ACK, seq, cmd, out, (uint8_t)(2U * LAUNDRY_MACHINE_COUNT + 2U));
         return;
 
     case CMD_BOOK:

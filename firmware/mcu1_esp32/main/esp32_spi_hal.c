@@ -21,10 +21,16 @@ static TaskHandle_t        s_master_task       = NULL;
 static uint32_t            s_evt_spi_done_bit  = 0U;
 static uint32_t            s_evt_slave_rdy_bit = 0U;
 
-static uint8_t       s_tx_rb_storage[ESP32_SPI_RB_CAPACITY];
-static uint8_t       s_rx_rb_storage[ESP32_SPI_RB_CAPACITY];
-static ring_buffer_t s_tx_rb;
-static ring_buffer_t s_rx_rb;
+static uint8_t     s_tx_rb_storage[ESP32_SPI_RB_CAPACITY];
+static uint8_t     s_rx_rb_storage[ESP32_SPI_RB_CAPACITY];
+static RING_BUFFER s_tx_rb;
+static RING_BUFFER s_rx_rb;
+
+static void esp32_rb_clear(RING_BUFFER *rb)
+{
+    rb->head = 0U;
+    rb->tail = 0U;
+}
 
 static DMA_ATTR uint8_t s_dma_tx_buf[ESP32_DMA_TX_BUF_SIZE];
 static DMA_ATTR uint8_t s_dma_rx_buf[ESP32_DMA_RX_BUF_SIZE];
@@ -81,10 +87,10 @@ bool esp32_spi_hal_init(TaskHandle_t master_task,
     s_active_read_len   = 0U;
     s_xfer_isr_done     = false;
 
-    if (rb_init(&s_tx_rb, s_tx_rb_storage, sizeof(s_tx_rb_storage)) != RB_OK) {
+    if (ring_buffer_init(&s_tx_rb, s_tx_rb_storage, (uint16_t)sizeof(s_tx_rb_storage)) == 0U) {
         return false;
     }
-    if (rb_init(&s_rx_rb, s_rx_rb_storage, sizeof(s_rx_rb_storage)) != RB_OK) {
+    if (ring_buffer_init(&s_rx_rb, s_rx_rb_storage, (uint16_t)sizeof(s_rx_rb_storage)) == 0U) {
         return false;
     }
 
@@ -177,15 +183,15 @@ hal_spi_status_t hal_spi_master_start_write(const uint8_t *tx_buf, size_t len)
         return HAL_SPI_ERR_BUSY;
     }
 
-    rb_reset(&s_tx_rb);
+    esp32_rb_clear(&s_tx_rb);
     for (size_t i = 0U; i < len; i++) {
-        if (rb_push(&s_tx_rb, tx_buf[i]) != RB_OK) {
+        if (ring_buffer_push(&s_tx_rb, tx_buf[i]) == 0U) {
             return HAL_SPI_ERR_HW;
         }
     }
     for (size_t i = 0U; i < len; i++) {
         uint8_t b = 0U;
-        if (rb_pop(&s_tx_rb, &b) != RB_OK) {
+        if (ring_buffer_pop(&s_tx_rb, &b) == 0U) {
             return HAL_SPI_ERR_HW;
         }
         s_dma_tx_buf[i] = b;
@@ -259,7 +265,7 @@ bool hal_spi_master_poll_done(void)
 
     if (s_is_read_phase) {
         for (size_t i = 0U; i < s_active_read_len; i++) {
-            rb_push(&s_rx_rb, s_dma_rx_buf[i]);
+            (void)ring_buffer_push(&s_rx_rb, s_dma_rx_buf[i]);
         }
     }
 
@@ -275,10 +281,10 @@ bool hal_spi_master_pop_rx_byte(uint8_t *out_byte)
     if (out_byte == NULL) {
         return false;
     }
-    return rb_pop(&s_rx_rb, out_byte) == RB_OK;
+    return ring_buffer_pop(&s_rx_rb, out_byte) != 0U;
 }
 
 void hal_spi_master_reset_rx_buf(void)
 {
-    rb_reset(&s_rx_rb);
+    esp32_rb_clear(&s_rx_rb);
 }

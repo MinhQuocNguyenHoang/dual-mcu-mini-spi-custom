@@ -7,10 +7,10 @@
 extern "C" {
 #endif
 
-/* Optional SSD1306 128x64 status view for 3 washing machines (PB6/PB7, 0x3C) */
+/* SSD1306 128x64 status view for 2 washing machines (PB6/PB7, 0x3C) */
 typedef struct {
-    uint8_t state[3];
-    uint8_t rem_sec[3];
+    uint8_t state[2];
+    uint8_t rem_sec[2];
     uint8_t rx_ok_cnt;
     uint8_t rx_err_cnt;
 } hal_oled_view_t;

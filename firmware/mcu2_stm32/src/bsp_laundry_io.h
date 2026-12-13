@@ -11,12 +11,14 @@ extern "C" {
 #define BSP_RGB_ACTIVE_LOW 1
 
 /*
- * Blue Pill GPIO mapping (3 washers, avoiding JTAG/USB/BOOT1 pins):
- *   Washer 1: PA0(R), PA1(G), PA2(B), PA3(BTN)
- *   Washer 2: PB12(R), PB13(G), PB14(B), PB15(BTN)
- *   Washer 3: PB1(R), PB10(G), PB11(B), PB8(BTN)
+ * Blue Pill GPIO mapping (2 washers, avoiding JTAG/USB/BOOT1 pins):
+ *   Washer 1: PB5(R), PB8(G), PB9(B), PB15(BTN)
+ *   Washer 2: PB12(R), PB13(G), PB14(B), PA8(BTN)
  */
 void bsp_laundry_io_init(void);
+
+/* Quet luan phien 0.5 ms/kenh cho LED RGB dung chung tro chan 3.3V */
+void bsp_laundry_rgb_mux_tick(void);
 
 #ifdef __cplusplus
 }

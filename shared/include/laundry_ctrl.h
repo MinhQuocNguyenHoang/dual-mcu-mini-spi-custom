@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-#define LAUNDRY_MACHINE_COUNT      (3)
+#define LAUNDRY_MACHINE_COUNT      (2)
 #define LAUNDRY_BOOK_HOLD_SEC      (30)  /* Auto-release booking if user doesn't start */
 #define LAUNDRY_DEFAULT_WASH_SEC   (15)  /* Short default wash cycle for live demo */
 #define LAUNDRY_MIN_WASH_SEC       (5)
