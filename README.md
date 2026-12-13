@@ -23,14 +23,53 @@ Dự án đồ án môn *Giao tiếp và thu thập dữ liệu máy tính* (**t
 - **Optional OLED SSD1306 (STM32):** `PB6 (SCL)`, `PB7 (SDA)` (`0x3C`)
 - **Dual Console (115200 bps):** ESP32 qua USB-UART0 | STM32 qua `PA9 (USART1_TX)` → USB-TTL
 
-## Lệnh Build & Test nhanh
+## Build & Nạp nhanh bằng script (`./build.sh`)
+
+Dự án cung cấp sẵn [build.sh](build.sh) tự động dò toolchain (`ESP-IDF`, `arm-none-eabi-gcc`, `STM32_Programmer_CLI` / `openocd` / `st-flash`) để các thành viên build và nạp nhanh trên nhiều máy khác nhau.
+
 ```bash
-# 1. Host Self-Test (C99 thuần, 0 thư viện ngoài)
+# 0. Kiểm tra toolchain & cổng serial đang kết nối
+./build.sh doctor
+
+# 1. MCU1 (ESP32 — ESP-IDF)
+./build.sh esp build                       # Build firmware ESP32
+./build.sh esp flash /dev/ttyUSB0          # Build & nạp (có thể bỏ cổng để tự dò)
+./build.sh esp fm /dev/ttyUSB0             # Nạp + mở serial monitor (Ctrl+] để thoát)
+./build.sh esp monitor /dev/ttyUSB0        # Chỉ mở serial monitor
+./build.sh esp clean                       # Xóa thư mục build ESP32
+
+# 2. MCU2 (STM32F103C8T6 Bare-metal)
+./build.sh stm build                       # Build ra .elf, .bin, .hex + in kích thước Flash/RAM
+./build.sh stm flash                       # Build & nạp qua ST-Link SWD
+./build.sh stm flash-uart /dev/ttyUSB1 115200  # Nạp qua UART ROM bootloader (gạt BOOT0=1 rồi Reset)
+./build.sh stm clean                       # Xóa thư mục build STM32
+
+# 3. Thao tác đồng thời cả 2 MCU
+./build.sh all build
+./build.sh all clean
+```
+
+### Tùy biến đường dẫn toolchain trên máy dev khác (tùy chọn)
+Nếu toolchain nằm ở vị trí khác hoặc muốn ép công cụ nạp STM32, truyền thêm biến môi trường trước lệnh:
+
+```bash
+IDF_PATH=/path/to/esp-idf ./build.sh esp build
+ARM_GCC_BIN=/path/to/gcc-arm-none-eabi/bin ./build.sh stm build
+STM32_PRG_PATH=/path/to/stm32cubeprogrammer/bin ./build.sh stm flash
+STM32_FLASH_TOOL=openocd ./build.sh stm flash   # Hỗ trợ: cube | openocd | st-flash
+ESP_PORT=/dev/ttyUSB0 ./build.sh esp fm
+```
+
+Xem đầy đủ tùy chọn bằng `./build.sh help`.
+
+## Lệnh Build & Test thủ công
+```bash
+# 1. Host Self-Test (C99 thuần, 0 thư viện ngoài — do Dev 3 triển khai trong tests/)
 gcc -std=c99 -Wall -Wextra -Werror \
     -Ishared/include -Ihal/common -Ihal/mcu1 -Ihal/mcu2 \
     tests/host/test_core.c \
     shared/src/ring_buffer.c shared/src/spi_proto.c shared/src/ble_cmd_parser.c \
-    shared/src/slave_handler.c shared/src/laundry_ctrl.c \
+    shared/src/master_session.c shared/src/slave_handler.c shared/src/laundry_ctrl.c \
     -o build/test_core && ./build/test_core
 
 # 2. MCU1 (ESP32 — ESP-IDF v5.x)
@@ -43,6 +82,6 @@ cmake -S firmware/mcu2_stm32 -B build/stm32 -DCMAKE_TOOLCHAIN_FILE=firmware/mcu2
 cmake --build build/stm32
 openocd -f interface/stlink.cfg -f target/stm32f1x.cfg -c "program build/stm32/mcu2_stm32.elf verify reset exit"
 
-# 4. Theo dõi log song song 2 MCU (HIL Python)
+# 4. Theo dõi log song song 2 MCU (HIL Python — do Dev 3 triển khai)
 python3 tests/hil/hil_test_runner.py --esp /dev/ttyUSB0 --stm /dev/ttyUSB1
 ```

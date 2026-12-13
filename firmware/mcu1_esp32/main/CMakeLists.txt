@@ -1,3 +1,9 @@
+if("${IDF_VERSION_MAJOR}.${IDF_VERSION_MINOR}" VERSION_GREATER_EQUAL "5.3")
+    set(MCU1_DRIVER_REQS esp_driver_gpio esp_driver_spi)
+else()
+    set(MCU1_DRIVER_REQS driver)
+endif()
+
 idf_component_register(
     SRCS
         "app_main.c"
@@ -16,7 +22,7 @@ idf_component_register(
     REQUIRES
         bt
         nvs_flash
-        driver
+        ${MCU1_DRIVER_REQS}
         esp_timer
 )
 
