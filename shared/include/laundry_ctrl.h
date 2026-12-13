@@ -1,7 +1,6 @@
 #ifndef LAUNDRY_CTRL_H
 #define LAUNDRY_CTRL_H
 
-#include <stdbool.h>
 #include <stdint.h>
 
 #include "spi_proto.h"
@@ -10,18 +9,18 @@
 extern "C" {
 #endif
 
-#define LAUNDRY_MACHINE_COUNT      (3U)
-#define LAUNDRY_BOOK_HOLD_SEC      (30U)  /* Auto-release booking if user doesn't start */
-#define LAUNDRY_DEFAULT_WASH_SEC   (15U)  /* Short default wash cycle for live demo */
-#define LAUNDRY_MIN_WASH_SEC       (5U)
-#define LAUNDRY_MAX_WASH_SEC       (240U)
-#define LAUNDRY_EXTEND_STEP_SEC    (10U)
+#define LAUNDRY_MACHINE_COUNT      (3)
+#define LAUNDRY_BOOK_HOLD_SEC      (30)  /* Auto-release booking if user doesn't start */
+#define LAUNDRY_DEFAULT_WASH_SEC   (15)  /* Short default wash cycle for live demo */
+#define LAUNDRY_MIN_WASH_SEC       (5)
+#define LAUNDRY_MAX_WASH_SEC       (240)
+#define LAUNDRY_EXTEND_STEP_SEC    (10)
 
 typedef struct {
     spi_laundry_state_t state;
     uint8_t             rem_sec;
     uint8_t             btn_stable_cnt;
-    bool                btn_pressed;
+    uint8_t             btn_pressed;
 } laundry_machine_t;
 
 typedef struct {
@@ -32,8 +31,8 @@ typedef struct {
     uint32_t          last_btn_ms;
     uint32_t          last_blink_ms;
     uint32_t          last_oled_ms;
-    bool              blink_on;
-    bool              oled_dirty;
+    uint8_t           blink_on;
+    uint8_t           oled_dirty;
 } laundry_ctrl_t;
 
 void           laundry_ctrl_init(laundry_ctrl_t *ctx, uint32_t now_ms);

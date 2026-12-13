@@ -1,0 +1,6 @@
+cmake --build build/mcu2
+arm-none-eabi-gdb -q build/mcu2/mcu2_stm32.elf
+target remote localhost:3333
+monitor reset halt
+load
+continue

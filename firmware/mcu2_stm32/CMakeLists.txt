@@ -9,7 +9,7 @@ set(MCU_FLAGS
 )
 
 add_executable(${PROJECT_NAME}.elf
-    startup/startup_stm32f103xb.s
+    startup/startup.c
     src/main.c
     src/bsp_rcc_systick.c
     src/bsp_spi_slave.c
@@ -18,8 +18,8 @@ add_executable(${PROJECT_NAME}.elf
     src/bsp_oled.c
     src/bsp_uart_log.c
     ../../shared/src/ring_buffer.c
-    ../../shared/src/spi_proto.c
     ../../shared/src/slave_handler.c
+    ../../shared/src/spi_proto.c
     ../../shared/src/laundry_ctrl.c
 )
 
@@ -37,7 +37,7 @@ target_compile_definitions(${PROJECT_NAME}.elf PRIVATE
 
 target_compile_options(${PROJECT_NAME}.elf PRIVATE
     ${MCU_FLAGS}
-    $<$<COMPILE_LANGUAGE:C>:-std=c99 -Os -Wall -Wextra>
+    $<$<COMPILE_LANGUAGE:C>:-std=c99 -g3 -Og -Wall -Wextra>
 )
 
 target_link_options(${PROJECT_NAME}.elf PRIVATE

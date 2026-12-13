@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 /* Set to 1 if using Common Anode RGB LEDs; 0 for Common Cathode */
-#define BSP_RGB_ACTIVE_LOW (0U)
+#define BSP_RGB_ACTIVE_LOW 1
 
 /*
  * Blue Pill GPIO mapping (3 washers, avoiding JTAG/USB/BOOT1 pins):
