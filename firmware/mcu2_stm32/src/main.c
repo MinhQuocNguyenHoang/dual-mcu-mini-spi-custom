@@ -105,28 +105,20 @@ static void stm32_log_spi_transaction(uint32_t now_ms,
     const uint8_t *req      = g_slave_handler.frame;
     uint8_t        req_len  = g_slave_handler.frame_idx;
     const uint8_t *resp     = g_slave_handler.resp;
+    uint8_t        ver      = (uint8_t)((req[1] >> 4) & 0x0FU);
     uint8_t        seq      = req[2];
     uint8_t        cmd      = req[3];
     uint8_t        plen     = req[4];
     uint16_t       rx_crc   = (uint16_t)(((uint16_t)req[5U + plen] << 8) | req[6U + plen]);
     uint16_t       calc_crc = spi_proto_crc16(req, (size_t)(5U + plen));
-    uint8_t        resp_len = (uint8_t)(7U + resp[4]);
     uint8_t        i;
 
-    /* Line 1: Raw RX frame + CRC proof on STM32 side */
-    lb_put_ts(&lb, now_ms, "SPI_RX");
-    if (noise_bytes > 0U)
-    {
-        lb_puts(&lb, "RESYNC(+");
-        lb_put_u32(&lb, noise_bytes);
-        lb_puts(&lb, "B) ");
-    }
-    lb_puts(&lb, "SEQ=");
-    lb_put_u32(&lb, seq);
-    lb_puts(&lb, " CMD=");
-    lb_puts(&lb, spi_cmd_str((spi_cmd_t)cmd));
-    lb_puts(&lb, " HEX=[");
-    for (i = 0U; (i < req_len) && (i < 14U); i++)
+    /* Line 1: Raw RX frame received from SPI1 RX RingBuffer on STM32 */
+    lb_put_ts(&lb, now_ms, "SPI_RX_HEX");
+    lb_putc(&lb, '(');
+    lb_put_u32(&lb, req_len);
+    lb_puts(&lb, "B): ");
+    for (i = 0U; (i < req_len) && (i < SLAVE_REQ_MAX_LEN); i++)
     {
         if (i > 0U)
         {
@@ -134,39 +126,55 @@ static void stm32_log_spi_transaction(uint32_t now_ms,
         }
         lb_put_hex8(&lb, req[i]);
     }
-    lb_puts(&lb, "] CRC=0x");
-    lb_put_hex16(&lb, rx_crc);
-    lb_puts(&lb, (rx_crc == calc_crc) ? "(OK)" : "(BAD!)");
     hal_uart_log(lb.buf);
 
-    /* Line 2: Action & TX response loaded into SPI1->DR */
+    /* Line 2: STM32 Slave protocol decode + CRC-16 verification + FSM result */
+    lb_put_ts(&lb, now_ms, "SPI_SLAVE");
+    if (noise_bytes > 0U)
+    {
+        lb_puts(&lb, "RESYNC(+");
+        lb_put_u32(&lb, noise_bytes);
+        lb_puts(&lb, "B) ");
+    }
+    lb_puts(&lb, "SOF=0xA5 VER=");
+    lb_put_u32(&lb, ver);
+    lb_puts(&lb, " SEQ=");
+    lb_put_u32(&lb, seq);
+    lb_puts(&lb, " CMD=");
+    lb_puts(&lb, spi_cmd_str((spi_cmd_t)cmd));
+    lb_puts(&lb, " LEN=");
+    lb_put_u32(&lb, plen);
+    lb_puts(&lb, " CRC_RX=0x");
+    lb_put_hex16(&lb, rx_crc);
+    lb_puts(&lb, " CALC=0x");
+    lb_put_hex16(&lb, calc_crc);
+    lb_puts(&lb, (rx_crc == calc_crc) ? " [CRC_OK]" : " [BAD_CRC!]");
+    hal_uart_log(lb.buf);
+
+    /* Line 3: Idempotency / ACK / NACK + 16-byte MISO frame preloaded into SPI1->DR */
     if (was_idemp_dup != 0U)
     {
         lb_put_ts(&lb, now_ms, "IDEMP");
         lb_puts(&lb, "DUP SEQ=");
         lb_put_u32(&lb, seq);
-        lb_puts(&lb, " -> REPLAY CACHED RESPONSE");
+        lb_puts(&lb, " -> REPLAY CACHED RESPONSE (no re-execution)");
+        hal_uart_log(lb.buf);
     }
     else if ((resp[1] & 0x0FU) == (uint8_t)SPI_FRAME_NACK)
     {
-        lb_put_ts(&lb, now_ms, "SPI_TX");
-        lb_puts(&lb, "NACK(");
+        lb_put_ts(&lb, now_ms, "FSM_OUT");
+        lb_puts(&lb, "TX_NACK(");
         lb_puts(&lb, spi_nack_err_str((spi_nack_err_t)resp[5]));
-        lb_puts(&lb, ") HEX=[");
-        for (i = 0U; (i < resp_len) && (i < SLAVE_RESP_LEN); i++)
-        {
-            if (i > 0U)
-            {
-                lb_putc(&lb, ' ');
-            }
-            lb_put_hex8(&lb, resp[i]);
-        }
-        lb_putc(&lb, ']');
+        lb_puts(&lb, ") | OK=");
+        lb_put_u32(&lb, g_slave_handler.rx_ok);
+        lb_puts(&lb, " ERR=");
+        lb_put_u32(&lb, g_slave_handler.rx_err);
+        hal_uart_log(lb.buf);
     }
     else
     {
-        lb_put_ts(&lb, now_ms, "SPI_TX");
-        lb_puts(&lb, "ACK M1=");
+        lb_put_ts(&lb, now_ms, "FSM_OUT");
+        lb_puts(&lb, "TX_ACK | M1=");
         lb_puts(&lb, spi_laundry_state_str((uint8_t)g_laundry_ctx.machines[0].state));
         lb_putc(&lb, '(');
         lb_put_u32(&lb, g_laundry_ctx.machines[0].rem_sec);
@@ -174,16 +182,22 @@ static void stm32_log_spi_transaction(uint32_t now_ms,
         lb_puts(&lb, spi_laundry_state_str((uint8_t)g_laundry_ctx.machines[1].state));
         lb_putc(&lb, '(');
         lb_put_u32(&lb, g_laundry_ctx.machines[1].rem_sec);
-        lb_puts(&lb, "s) HEX=[");
-        for (i = 0U; (i < resp_len) && (i < SLAVE_RESP_LEN); i++)
+        lb_puts(&lb, "s) | OK=");
+        lb_put_u32(&lb, g_slave_handler.rx_ok);
+        lb_puts(&lb, " ERR=");
+        lb_put_u32(&lb, g_slave_handler.rx_err);
+        hal_uart_log(lb.buf);
+    }
+
+    lb_put_ts(&lb, now_ms, "SPI_TX_HEX");
+    lb_puts(&lb, "(16B): ");
+    for (i = 0U; i < SLAVE_RESP_LEN; i++)
+    {
+        if (i > 0U)
         {
-            if (i > 0U)
-            {
-                lb_putc(&lb, ' ');
-            }
-            lb_put_hex8(&lb, resp[i]);
+            lb_putc(&lb, ' ');
         }
-        lb_putc(&lb, ']');
+        lb_put_hex8(&lb, resp[i]);
     }
     hal_uart_log(lb.buf);
 }

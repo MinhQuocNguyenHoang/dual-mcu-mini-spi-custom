@@ -2,7 +2,7 @@
 #include "stm32f103xb.h"
 #include "ring_buffer.h"
 #include <stddef.h>
-#define UART_TX_BUFFER_SIZE 512
+#define UART_TX_BUFFER_SIZE 1024
 #define UART_RX_BUFFER_SIZE 128
 static uint8_t uart_tx_buffer[UART_TX_BUFFER_SIZE]; /*chứa dữ liệu đang chờ truyền*/
 static uint8_t uart_rx_buffer[UART_RX_BUFFER_SIZE]; /*chứa dữ liệu đang chờ đọc*/
