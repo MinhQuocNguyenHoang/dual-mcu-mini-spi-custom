@@ -38,8 +38,8 @@ flowchart LR
         CORE2 --> DISP
     end
 
-    M1["Washer #1\nRGB1 (PB12/13/14) + SW1 (PB15)"]
-    M2["Washer #2\nRGB2 (PB5/8/9) + SW2 (PA8)"]
+    M1["Washer #1\nRGB1 (PB12/13/14) + SW1 (PA8)"]
+    M2["Washer #2\nRGB2 (PB5/8/9) + SW2 (PB15)"]
     OLED["OLED 0.96'' SSD1306 I2C\n(PB6 SCL / PB7 SDA, 0x3C)"]
 
     PHONE <-->|"BLE GATT Write / Notify"| BLE
@@ -218,8 +218,8 @@ flowchart LR
 | **SLAVE_RDY** | `GPIO27` (Input Pull-Down + EXTI Rising) | `PB0` (Output Push-Pull) | Slave → Master, Active-High, khởi tạo `LOW` |
 | **Nguồn 5V chung** | `VIN` / `5V` | `5V` | Cấp nguồn trực tiếp từ USB ESP32 sang LDO 3.3V của Blue Pill |
 | **Common GND** | `GND` | `GND` | **Bắt buộc nối chung** ESP32, STM32, OLED, USB-TTL, 2 LED RGB |
-| **Washer #1 (RGB 1 + SW1)** | — | `PB12 (R1)`, `PB13 (G1)`, `PB14 (B1)`, **`PB15 (SW1)`** | LED Dương chung (`3.3V`, Active-Low); `SW1` Input Pull-Up nối về `GND` |
-| **Washer #2 (RGB 2 + SW2)** | — | `PB5 (R2)`, `PB8 (G2)`, `PB9 (B2)`, **`PA8 (SW2)`** | LED Dương chung (`3.3V`, Active-Low); `SW2` Input Pull-Up nối về `GND` |
+| **Washer #1 (RGB 1 + SW1)** | — | `PB12 (R1)`, `PB13 (G1)`, `PB14 (B1)`, **`PA8 (SW1)`** | LED Dương chung (`3.3V`, Active-Low); `SW1` Input Pull-Up nối về `GND` |
+| **Washer #2 (RGB 2 + SW2)** | — | `PB5 (R2)`, `PB8 (G2)`, `PB9 (B2)`, **`PB15 (SW2)`** | LED Dương chung (`3.3V`, Active-Low); `SW2` Input Pull-Up nối về `GND` |
 | **OLED SSD1306** | — | `PB6 (SCL)`, `PB7 (SDA)`, `3.3V`, `GND` | Soft-I2C Open-Drain, địa chỉ `0x3C`, nguồn `3.3V` từ Blue Pill |
 | **Heartbeat LED** | — | `PC13` (Onboard) | Nháy chậm mỗi `1s` báo STM32 đang hoạt động |
 | **PC Console 1** | Cáp USB-UART0 (`115200 bps`) | — | Cấp nguồn toàn mạch + Log BLE, SPI Master, Kết quả, Báo cáo Test |

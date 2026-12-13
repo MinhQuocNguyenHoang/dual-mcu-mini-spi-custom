@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sơ đồ nối dây — ESP32-WROOM-32D &amp; STM32F103C8T6 (Nhóm 9 • V3.1)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --card: #ffffff;
+      --sidebar: #f1f5f9;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --card: #111827;
+        --sidebar: #1e293b;
+        --border: #334155;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+      }
+    }
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .wire-group { transition: opacity 0.2s ease, filter 0.2s ease; }
+    .wire-dimmed { opacity: 0.12 !important; }
+    .wire-active { opacity: 1 !important; filter: drop-shadow(0 0 3px currentColor); }
+    .check-done { text-decoration: line-through; opacity: 0.55; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 md:p-6">
+  <div class="max-w-6xl mx-auto space-y-5">
+
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2 py-0.5 text-xs font-semibold rounded bg-[var(--primary)] text-[var(--primary-foreground)]">NHÓM 9 • SPEC V3.1</span>
+          <span class="px-2 py-0.5 text-xs font-medium rounded border border-[var(--border)] text-[var(--muted-foreground)]">2 Máy giặt • 2 LED RGB Dương chung • 2 Nút bấm Pull-Up • OLED 0.96&quot;</span>
+        </div>
+        <h1 class="text-xl font-bold mt-1.5">Sơ đồ đấu dây hàn mạch: ESP32-WROOM-32D ↔ STM32F103C8T6</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Chọn từng nhóm dây bên dưới để làm nổi bật đường nối cần kiểm tra/hàn, khớp 100% với code <code>bsp_laundry_io.c</code>.</p>
+      </div>
+      <!-- RGB Mode Toggle -->
+      <div class="flex items-center gap-2 bg-[var(--card)] border border-[var(--border)] rounded-lg p-2 self-start">
+        <span class="text-xs text-[var(--muted-foreground)] font-medium">Loại LED RGB:</span>
+        <button id="btn-cc" onclick="setRgbMode('cc')" class="px-2.5 py-1 text-xs font-medium rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">Âm chung (CC)</button>
+        <button id="btn-ca" onclick="setRgbMode('ca')" class="px-2.5 py-1 text-xs font-semibold rounded bg-[var(--primary)] text-[var(--primary-foreground)] transition">Dương chung (CA)</button>
+      </div>
+    </div>
+
+    <!-- Critical Power Safety Warning -->
+    <div class="flex items-start gap-3 p-3.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-xs leading-relaxed">
+      <span class="text-base leading-none mt-0.5">⚡</span>
+      <div>
+        <span class="font-bold text-amber-500">CHẾ ĐỘ NGUỒN CHUNG 5V TỪ USB ESP32 — 3 QUY TẮC BẮT BUỘC:</span>
+        <ul class="list-disc pl-4 mt-1 space-y-0.5 text-[var(--foreground)]">
+          <li><strong>Đấu thẳng <code>VIN/5V (ESP32) → 5V (STM32)</code></strong> + <strong><code>GND ↔ GND</code></strong>. <strong>KHÔNG nối chập 2 chân <code>3.3V</code></strong> giữa 2 bo (mỗi bo tự dùng IC ổn áp 3.3V riêng).</li>
+          <li><strong>ST-Link V2 (lúc ESP32 đang cắm USB):</strong> CHỈ cắm <strong>3 dây <code>SWDIO</code>, <code>SWCLK</code>, <code>GND</code></strong> — <strong>KHÔNG cắm dây <code>3.3V</code> của ST-Link V2</strong>!</li>
+          <li><strong>USB-TTL (Console 2) &amp; Micro-USB Blue Pill:</strong> Chỉ cắm 2 dây <code>PA9 → RXD</code> và <code>GND → GND</code> (bỏ trống <code>VCC</code> USB-TTL) và <strong>không cắm cáp Micro-USB vào Blue Pill</strong> cùng lúc với ESP32.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Filter Controls -->
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-xs font-semibold text-[var(--muted-foreground)] mr-1">Lọc nhóm dây:</span>
+      <button data-net="all" onclick="filterNet('all')" class="net-btn px-3 py-1.5 text-xs font-semibold rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]">Tất cả</button>
+      <button data-net="spi" onclick="filterNet('spi')" class="net-btn px-3 py-1.5 text-xs font-medium rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">1. SPI + Nguồn 5V/GND (7 dây)</button>
+      <button data-net="rgb1" onclick="filterNet('rgb1')" class="net-btn px-3 py-1.5 text-xs font-medium rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">2. LED RGB #1 (M1)</button>
+      <button data-net="rgb2" onclick="filterNet('rgb2')" class="net-btn px-3 py-1.5 text-xs font-medium rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">3. LED RGB #2 (M2)</button>
+      <button data-net="btn" onclick="filterNet('btn')" class="net-btn px-3 py-1.5 text-xs font-medium rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">4. Nút bấm SW1/SW2</button>
+      <button data-net="oled" onclick="filterNet('oled')" class="net-btn px-3 py-1.5 text-xs font-medium rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">5. OLED SSD1306</button>
+      <button data-net="uart" onclick="filterNet('uart')" class="net-btn px-3 py-1.5 text-xs font-medium rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">6. USB-TTL (Console 2)</button>
+      <button data-net="swd" onclick="filterNet('swd')" class="net-btn px-3 py-1.5 text-xs font-medium rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">7. ST-Link V2</button>
+    </div>
+
+    <!-- Main SVG Wiring Diagram Card -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 md:p-4 overflow-x-auto">
+      <svg id="wiring-svg" viewBox="0 0 1120 660" class="w-full min-w-[860px] h-auto select-none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6" />
+          </marker>
+          <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+          </marker>
+          <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
+          </marker>
+          <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#a855f7" />
+          </marker>
+          <marker id="arrow-pink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#ec4899" />
+          </marker>
+        </defs>
+
+        <!-- ==================== BOARD 1: ESP32-WROOM-32D ==================== -->
+        <g id="board-esp32">
+          <rect x="24" y="45" width="215" height="395" rx="14" fill="var(--sidebar)" stroke="var(--border)" stroke-width="2" />
+          <!-- RF Shield -->
+          <rect x="64" y="60" width="135" height="72" rx="6" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="131" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="var(--foreground)">ESP32-WROOM-32D</text>
+          <text x="131" y="108" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">MCU1 • BLE + SPI Master</text>
+          <text x="131" y="123" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">(DevKit 30p / 38p)</text>
+
+          <!-- ESP32 Pins -->
+          <rect x="135" y="158" width="96" height="26" rx="5" fill="var(--card)" stroke="#3b82f6" stroke-width="1.5" />
+          <text x="183" y="175" text-anchor="middle" font-size="12" font-weight="700" font-family="monospace" fill="var(--foreground)">GPIO18</text>
+          <circle cx="239" cy="171" r="5" fill="#3b82f6" />
+
+          <rect x="135" y="198" width="96" height="26" rx="5" fill="var(--card)" stroke="#f59e0b" stroke-width="1.5" />
+          <text x="183" y="215" text-anchor="middle" font-size="12" font-weight="700" font-family="monospace" fill="var(--foreground)">GPIO23</text>
+          <circle cx="239" cy="211" r="5" fill="#f59e0b" />
+
+          <rect x="135" y="238" width="96" height="26" rx="5" fill="var(--card)" stroke="#10b981" stroke-width="1.5" />
+          <text x="183" y="255" text-anchor="middle" font-size="12" font-weight="700" font-family="monospace" fill="var(--foreground)">GPIO19</text>
+          <circle cx="239" cy="251" r="5" fill="#10b981" />
+
+          <rect x="135" y="278" width="96" height="26" rx="5" fill="var(--card)" stroke="#a855f7" stroke-width="1.5" />
+          <text x="183" y="295" text-anchor="middle" font-size="12" font-weight="700" font-family="monospace" fill="var(--foreground)">GPIO5</text>
+          <circle cx="239" cy="291" r="5" fill="#a855f7" />
+
+          <rect x="135" y="318" width="96" height="26" rx="5" fill="var(--card)" stroke="#ec4899" stroke-width="1.5" />
+          <text x="183" y="335" text-anchor="middle" font-size="12" font-weight="700" font-family="monospace" fill="var(--foreground)">GPIO27</text>
+          <circle cx="239" cy="331" r="5" fill="#ec4899" />
+
+          <rect x="135" y="358" width="96" height="26" rx="5" fill="var(--card)" stroke="#64748b" stroke-width="1.5" />
+          <text x="183" y="375" text-anchor="middle" font-size="12" font-weight="700" font-family="monospace" fill="var(--foreground)">GND</text>
+          <circle cx="239" cy="371" r="5" fill="#64748b" />
+
+          <rect x="135" y="394" width="96" height="24" rx="5" fill="var(--card)" stroke="#dc2626" stroke-width="1.8" />
+          <text x="183" y="410" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="#dc2626">VIN / 5V</text>
+          <circle cx="239" cy="406" r="5" fill="#dc2626" />
+
+          <text x="36" y="175" font-size="10.5" fill="var(--muted-foreground)">VSPI SCK</text>
+          <text x="36" y="215" font-size="10.5" fill="var(--muted-foreground)">VSPI MOSI</text>
+          <text x="36" y="255" font-size="10.5" fill="var(--muted-foreground)">VSPI MISO</text>
+          <text x="36" y="295" font-size="10.5" fill="var(--muted-foreground)">Manual CS</text>
+          <text x="36" y="335" font-size="10.5" fill="var(--muted-foreground)">RDY EXTI</text>
+          <text x="36" y="375" font-size="10.5" fill="var(--muted-foreground)">Chung Mass</text>
+          <text x="36" y="410" font-size="10.5" font-weight="700" fill="#dc2626">Cấp 5V</text>
+
+          <rect x="78" y="427" width="106" height="24" rx="4" fill="var(--card)" stroke="#dc2626" stroke-width="1.5" />
+          <text x="131" y="443" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--foreground)">USB PC (Nguồn tổng)</text>
+
+          <rect x="24" y="468" width="215" height="62" rx="8" fill="rgba(245,158,11,0.09)" stroke="#f59e0b" stroke-dasharray="4 3" stroke-width="1.3" />
+          <text x="131" y="488" text-anchor="middle" font-size="11.5" font-weight="700" fill="#f59e0b">⚡ NGUỒN CHUNG 5V → 5V</text>
+          <text x="131" y="504" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">Không nối chập 2 chân 3.3V!</text>
+          <text x="131" y="519" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">ST-Link chỉ cắm 3 dây (bỏ 3.3V)</text>
+        </g>
+
+        <!-- ==================== BOARD 2: STM32F103C8T6 BLUE PILL ==================== -->
+        <g id="board-stm32">
+          <rect x="400" y="35" width="275" height="505" rx="14" fill="var(--sidebar)" stroke="#2563eb" stroke-width="2" />
+          <rect x="502" y="24" width="70" height="20" rx="4" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="537" y="38" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">Micro-USB</text>
+
+          <text x="537" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="var(--foreground)">STM32F103C8T6</text>
+          <text x="537" y="85" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">Blue Pill • MCU2 (Bare-metal)</text>
+
+          <rect x="515" y="102" width="44" height="44" rx="4" transform="rotate(45 537 124)" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="537" y="128" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted-foreground)">F103</text>
+
+          <!-- STM32 LEFT PINS (SPI + Handshake + GND + 5V) -->
+          <circle cx="400" cy="171" r="5" fill="#3b82f6" />
+          <rect x="408" y="158" width="90" height="26" rx="5" fill="var(--card)" stroke="#3b82f6" stroke-width="1.5" />
+          <text x="453" y="175" text-anchor="middle" font-size="12" font-weight="700" font-family="monospace" fill="var(--foreground)">PA5 (A5)</text>
+
+          <circle cx="400" cy="211" r="5" fill="#f59e0b" />
+          <rect x="408" y="198" width="90" height="26" rx="5" fill="var(--card)" stroke="#f59e0b" stroke-width="1.5" />
+          <text x="453" y="215" text-anchor="middle" font-size="12" font-weight="700" font-family="monospace" fill="var(--foreground)">PA7 (A7)</text>
+
+          <circle cx="400" cy="251" r="5" fill="#10b981" />
+          <rect x="408" y="238" width="90" height="26" rx="5" fill="var(--card)" stroke="#10b981" stroke-width="1.5" />
+          <text x="453" y="255" text-anchor="middle" font-size="12" font-weight="700" font-family="monospace" fill="var(--foreground)">PA6 (A6)</text>
+
+          <circle cx="400" cy="291" r="5" fill="#a855f7" />
+          <rect x="408" y="278" width="90" height="26" rx="5" fill="var(--card)" stroke="#a855f7" stroke-width="1.5" />
+          <text x="453" y="295" text-anchor="middle" font-size="12" font-weight="700" font-family="monospace" fill="var(--foreground)">PA4 (A4)</text>
+
+          <circle cx="400" cy="331" r="5" fill="#ec4899" />
+          <rect x="408" y="318" width="90" height="26" rx="5" fill="var(--card)" stroke="#ec4899" stroke-width="1.5" />
+          <text x="453" y="335" text-anchor="middle" font-size="12" font-weight="700" font-family="monospace" fill="var(--foreground)">PB0 (B0)</text>
+
+          <circle cx="400" cy="371" r="5" fill="#64748b" />
+          <rect x="408" y="358" width="90" height="26" rx="5" fill="var(--card)" stroke="#64748b" stroke-width="1.5" />
+          <text x="453" y="375" text-anchor="middle" font-size="12" font-weight="700" font-family="monospace" fill="var(--foreground)">GND (G)</text>
+
+          <circle cx="400" cy="406" r="5" fill="#dc2626" />
+          <rect x="408" y="394" width="90" height="24" rx="5" fill="var(--card)" stroke="#dc2626" stroke-width="1.8" />
+          <text x="453" y="410" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="#dc2626">5V (IN)</text>
+
+          <!-- STM32 RIGHT PINS (RGB1 + RGB2 + OLED + SW1/SW2 + UART1) -->
+          <!-- M1 RGB: PB12(R1), PB13(G1), PB14(B1) -->
+          <rect x="577" y="68" width="90" height="22" rx="4" fill="var(--card)" stroke="#ef4444" stroke-width="1.5" />
+          <text x="622" y="83" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="var(--foreground)">PB12 (R1)</text>
+          <circle cx="675" cy="79" r="4.5" fill="#ef4444" />
+
+          <rect x="577" y="94" width="90" height="22" rx="4" fill="var(--card)" stroke="#22c55e" stroke-width="1.5" />
+          <text x="622" y="109" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="var(--foreground)">PB13 (G1)</text>
+          <circle cx="675" cy="105" r="4.5" fill="#22c55e" />
+
+          <rect x="577" y="120" width="90" height="22" rx="4" fill="var(--card)" stroke="#3b82f6" stroke-width="1.5" />
+          <text x="622" y="135" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="var(--foreground)">PB14 (B1)</text>
+          <circle cx="675" cy="131" r="4.5" fill="#3b82f6" />
+
+          <!-- M2 RGB: PB5(R2), PB8(G2), PB9(B2) -->
+          <rect x="577" y="168" width="90" height="22" rx="4" fill="var(--card)" stroke="#ef4444" stroke-width="1.5" />
+          <text x="622" y="183" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="var(--foreground)">PB5 (R2)</text>
+          <circle cx="675" cy="179" r="4.5" fill="#ef4444" />
+
+          <rect x="577" y="194" width="90" height="22" rx="4" fill="var(--card)" stroke="#22c55e" stroke-width="1.5" />
+          <text x="622" y="209" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="var(--foreground)">PB8 (G2)</text>
+          <circle cx="675" cy="205" r="4.5" fill="#22c55e" />
+
+          <rect x="577" y="220" width="90" height="22" rx="4" fill="var(--card)" stroke="#3b82f6" stroke-width="1.5" />
+          <text x="622" y="235" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="var(--foreground)">PB9 (B2)</text>
+          <circle cx="675" cy="231" r="4.5" fill="#3b82f6" />
+
+          <!-- OLED I2C: PB6, PB7, 3.3V, GND -->
+          <rect x="577" y="268" width="90" height="24" rx="4" fill="var(--card)" stroke="#06b6d4" stroke-width="1.5" />
+          <text x="622" y="284" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="var(--foreground)">PB6 (SCL)</text>
+          <circle cx="675" cy="280" r="4.5" fill="#06b6d4" />
+
+          <rect x="577" y="298" width="90" height="24" rx="4" fill="var(--card)" stroke="#14b8a6" stroke-width="1.5" />
+          <text x="622" y="314" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="var(--foreground)">PB7 (SDA)</text>
+          <circle cx="675" cy="310" r="4.5" fill="#14b8a6" />
+
+          <rect x="577" y="328" width="90" height="24" rx="4" fill="var(--card)" stroke="#dc2626" stroke-width="1.5" />
+          <text x="622" y="344" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="var(--foreground)">3.3V</text>
+          <circle cx="675" cy="340" r="4.5" fill="#dc2626" />
+
+          <rect x="577" y="358" width="90" height="24" rx="4" fill="var(--card)" stroke="#64748b" stroke-width="1.5" />
+          <text x="622" y="374" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="var(--foreground)">GND (G)</text>
+          <circle cx="675" cy="370" r="4.5" fill="#64748b" />
+
+          <!-- SW1 (PA8) & SW2 (PB15) Pull-Up Buttons -->
+          <rect x="577" y="392" width="90" height="22" rx="4" fill="var(--card)" stroke="#a855f7" stroke-width="1.5" />
+          <text x="622" y="407" text-anchor="middle" font-size="11" font-weight="700" font-family="monospace" fill="var(--foreground)">PA8 (SW1)</text>
+          <circle cx="675" cy="403" r="4.5" fill="#a855f7" />
+
+          <rect x="577" y="418" width="90" height="22" rx="4" fill="var(--card)" stroke="#a855f7" stroke-width="1.5" />
+          <text x="622" y="433" text-anchor="middle" font-size="11" font-weight="700" font-family="monospace" fill="var(--foreground)">PB15 (SW2)</text>
+          <circle cx="675" cy="429" r="4.5" fill="#a855f7" />
+
+          <!-- USART1 TX PA9 -->
+          <rect x="577" y="452" width="90" height="24" rx="5" fill="var(--card)" stroke="#eab308" stroke-width="1.5" />
+          <text x="622" y="468" text-anchor="middle" font-size="11.5" font-weight="700" font-family="monospace" fill="var(--foreground)">PA9 (TX1)</text>
+          <circle cx="675" cy="464" r="4.5" fill="#eab308" />
+
+          <!-- Bottom SWD Header -->
+          <rect x="432" y="512" width="210" height="28" rx="6" fill="var(--card)" stroke="#8b5cf6" stroke-width="1.5" />
+          <text x="537" y="530" text-anchor="middle" font-size="11" font-weight="700" font-family="monospace" fill="var(--foreground)">SWD: 3.3V | SWDIO | SWCLK | GND</text>
+          <circle cx="468" cy="540" r="4" fill="#dc2626" />
+          <circle cx="514" cy="540" r="4" fill="#8b5cf6" />
+          <circle cx="560" cy="540" r="4" fill="#6366f1" />
+          <circle cx="606" cy="540" r="4" fill="#64748b" />
+        </g>
+
+        <!-- ==================== PERIPHERAL 1: LED RGB #1 (MÁY 1) ==================== -->
+        <g id="periph-rgb1" class="wire-group" data-group="rgb1">
+          <rect x="850" y="30" width="245" height="122" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.8" />
+          <text x="972" y="51" text-anchor="middle" font-size="13" font-weight="700" fill="var(--foreground)">LED RGB #1 (Máy giặt 1)</text>
+          <text id="rgb1-subtitle" x="972" y="67" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">Common Anode • Chân chung → 3.3V</text>
+          <text x="862" y="88" font-size="11" font-family="monospace" font-weight="700" fill="#ef4444">Đỏ   R1 (← PB12)</text>
+          <text x="862" y="108" font-size="11" font-family="monospace" font-weight="700" fill="#22c55e">Lá   G1 (← PB13)</text>
+          <text x="862" y="128" font-size="11" font-family="monospace" font-weight="700" fill="#3b82f6">Dương B1 (← PB14)</text>
+          <text id="rgb1-com-label" x="862" y="145" font-size="10.5" font-family="monospace" font-weight="700" fill="#dc2626">COM → 3.3V</text>
+          <circle cx="1050" cy="108" r="21" fill="rgba(34,197,94,0.14)" stroke="#22c55e" stroke-width="2" />
+          <text x="1050" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#22c55e">M1</text>
+          <text x="1050" y="119" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">FREE</text>
+        </g>
+
+        <!-- ==================== PERIPHERAL 2: LED RGB #2 (MÁY 2) ==================== -->
+        <g id="periph-rgb2" class="wire-group" data-group="rgb2">
+          <rect x="850" y="168" width="245" height="114" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.8" />
+          <text x="972" y="188" text-anchor="middle" font-size="13" font-weight="700" fill="var(--foreground)">LED RGB #2 (Máy giặt 2)</text>
+          <text id="rgb2-subtitle" x="972" y="204" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">Common Anode • Chân chung → 3.3V</text>
+          <text x="862" y="224" font-size="11" font-family="monospace" font-weight="700" fill="#ef4444">Đỏ   R2 (← PB5)</text>
+          <text x="862" y="242" font-size="11" font-family="monospace" font-weight="700" fill="#22c55e">Lá   G2 (← PB8)</text>
+          <text x="862" y="260" font-size="11" font-family="monospace" font-weight="700" fill="#3b82f6">Dương B2 (← PB9)</text>
+          <text id="rgb2-com-label" x="862" y="275" font-size="10.5" font-family="monospace" font-weight="700" fill="#dc2626">COM → 3.3V</text>
+          <circle cx="1050" cy="242" r="21" fill="rgba(59,130,246,0.14)" stroke="#3b82f6" stroke-width="2" />
+          <text x="1050" y="240" text-anchor="middle" font-size="11" font-weight="700" fill="#3b82f6">M2</text>
+          <text x="1050" y="253" text-anchor="middle" font-size="9" fill="var(--muted-foreground)">WASH</text>
+        </g>
+
+        <!-- ==================== PERIPHERAL 3: OLED 0.96" SSD1306 ==================== -->
+        <g id="periph-oled" class="wire-group" data-group="oled">
+          <rect x="850" y="294" width="245" height="114" rx="10" fill="var(--card)" stroke="#06b6d4" stroke-width="1.8" />
+          <text x="972" y="314" text-anchor="middle" font-size="13" font-weight="700" fill="var(--foreground)">OLED 0.96&quot; SSD1306 I2C</text>
+          <text x="972" y="329" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">128×64 Đen-Trắng • 0x3C • 3.3V</text>
+          <text x="866" y="349" font-size="11" font-family="monospace" font-weight="700" fill="#06b6d4">SCL (← PB6)</text>
+          <text x="866" y="366" font-size="11" font-family="monospace" font-weight="700" fill="#14b8a6">SDA (← PB7)</text>
+          <text x="866" y="383" font-size="11" font-family="monospace" font-weight="700" fill="#dc2626">VCC (3.3V)</text>
+          <text x="866" y="400" font-size="11" font-family="monospace" font-weight="700" fill="#64748b">GND</text>
+          <rect x="976" y="338" width="106" height="60" rx="5" fill="#050608" stroke="#334155" stroke-width="1.5" />
+          <rect x="978" y="340" width="102" height="11" rx="2" fill="#f8fafc" />
+          <text x="1029" y="348" text-anchor="middle" font-size="7" font-weight="700" font-family="monospace" fill="#050608">LAUNDRY - NHOM 9</text>
+          <rect x="988" y="360" width="32" height="31" rx="3" fill="none" stroke="#f8fafc" stroke-width="1.2" />
+          <circle cx="1004" cy="378" r="8" fill="none" stroke="#f8fafc" stroke-width="1.2" />
+          <rect x="1038" y="360" width="32" height="31" rx="3" fill="none" stroke="#f8fafc" stroke-width="1.2" />
+          <circle cx="1054" cy="378" r="8" fill="none" stroke="#f8fafc" stroke-width="1.2" stroke-dasharray="3 2" />
+        </g>
+
+        <!-- ==================== PERIPHERAL 4: 2x PULL-UP BUTTONS ==================== -->
+        <g id="periph-btn" class="wire-group" data-group="btn">
+          <rect x="850" y="420" width="245" height="92" rx="10" fill="var(--card)" stroke="#a855f7" stroke-width="1.8" />
+          <text x="972" y="440" text-anchor="middle" font-size="13" font-weight="700" fill="var(--foreground)">2× Nút bấm Pull-Up</text>
+          <text x="972" y="455" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">Nhấn = LOW (về GND) • Pull-Up nội/ngoài</text>
+          <text x="866" y="476" font-size="11" font-family="monospace" font-weight="700" fill="#a855f7">SW1 (M1): PA8  ↔ GND</text>
+          <text x="866" y="496" font-size="11" font-family="monospace" font-weight="700" fill="#a855f7">SW2 (M2): PB15 ↔ GND</text>
+        </g>
+
+        <!-- ==================== PERIPHERAL 5: USB-TTL (CONSOLE 2) ==================== -->
+        <g id="periph-uart" class="wire-group" data-group="uart">
+          <rect x="850" y="524" width="245" height="86" rx="10" fill="var(--card)" stroke="#eab308" stroke-width="1.8" />
+          <text x="972" y="544" text-anchor="middle" font-size="13" font-weight="700" fill="var(--foreground)">USB-TTL 3.3V (Console 2)</text>
+          <text x="972" y="559" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">CP2102 / CH340 • 115200 bps</text>
+          <text x="866" y="580" font-size="11" font-family="monospace" font-weight="700" fill="#eab308">RXD ← PA9</text>
+          <text x="866" y="597" font-size="11" font-family="monospace" font-weight="700" fill="#64748b">GND ↔ GND</text>
+          <text x="975" y="597" font-size="10.5" font-weight="700" fill="#ef4444">✕ Bỏ trống VCC</text>
+        </g>
+
+        <!-- ==================== PERIPHERAL 6: ST-LINK V2 ==================== -->
+        <g id="periph-swd" class="wire-group" data-group="swd">
+          <rect x="415" y="582" width="245" height="64" rx="10" fill="var(--card)" stroke="#8b5cf6" stroke-width="1.8" />
+          <text x="537" y="604" text-anchor="middle" font-size="13" font-weight="700" fill="var(--foreground)">Mạch nạp ST-Link V2 (chỉ 3 dây)</text>
+          <text x="537" y="622" text-anchor="middle" font-size="11" font-family="monospace" fill="var(--muted-foreground)">SWDIO(PA13) • SWCLK(PA14) • GND</text>
+          <text x="537" y="638" text-anchor="middle" font-size="10" font-weight="700" fill="#ef4444">✕ Bỏ trống dây 3.3V khi cắm USB ESP32</text>
+        </g>
+
+        <!-- ==================== WIRE GROUP 1: SPI + HANDSHAKE + 5V/GND ==================== -->
+        <g class="wire-group" data-group="spi">
+          <line x1="244" y1="171" x2="394" y2="171" stroke="#3b82f6" stroke-width="2.6" marker-end="url(#arrow-blue)" />
+          <rect x="285" y="159" width="68" height="17" rx="4" fill="var(--card)" />
+          <text x="319" y="171" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3b82f6">SPI SCK</text>
+
+          <line x1="244" y1="211" x2="394" y2="211" stroke="#f59e0b" stroke-width="2.6" marker-end="url(#arrow-amber)" />
+          <rect x="285" y="199" width="68" height="17" rx="4" fill="var(--card)" />
+          <text x="319" y="211" text-anchor="middle" font-size="10.5" font-weight="700" fill="#f59e0b">SPI MOSI</text>
+
+          <line x1="395" y1="251" x2="245" y2="251" stroke="#10b981" stroke-width="2.6" marker-end="url(#arrow-emerald)" />
+          <rect x="285" y="239" width="68" height="17" rx="4" fill="var(--card)" />
+          <text x="319" y="251" text-anchor="middle" font-size="10.5" font-weight="700" fill="#10b981">SPI MISO</text>
+
+          <line x1="244" y1="291" x2="394" y2="291" stroke="#a855f7" stroke-width="2.6" marker-end="url(#arrow-purple)" />
+          <rect x="285" y="279" width="68" height="17" rx="4" fill="var(--card)" />
+          <text x="319" y="291" text-anchor="middle" font-size="10.5" font-weight="700" fill="#a855f7">CS (Low)</text>
+
+          <line x1="395" y1="331" x2="245" y2="331" stroke="#ec4899" stroke-width="2.6" marker-end="url(#arrow-pink)" />
+          <rect x="276" y="319" width="86" height="17" rx="4" fill="var(--card)" />
+          <text x="319" y="331" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ec4899">SLAVE_RDY</text>
+
+          <line x1="244" y1="371" x2="395" y2="371" stroke="#64748b" stroke-width="3" />
+          <rect x="285" y="359" width="68" height="17" rx="4" fill="var(--card)" />
+          <text x="319" y="371" text-anchor="middle" font-size="10.5" font-weight="700" fill="#64748b">GND chung</text>
+
+          <line x1="244" y1="406" x2="395" y2="406" stroke="#dc2626" stroke-width="3.2" />
+          <rect x="272" y="394" width="94" height="17" rx="4" fill="var(--card)" />
+          <text x="319" y="406" text-anchor="middle" font-size="10.5" font-weight="700" fill="#dc2626">5V chung (USB)</text>
+        </g>
+
+        <!-- ==================== WIRE GROUP 2: LED RGB #1 (PB12=R1, PB13=G1, PB14=B1) ==================== -->
+        <g class="wire-group" data-group="rgb1">
+          <line x1="679" y1="79" x2="850" y2="79" stroke="#ef4444" stroke-width="2.4" />
+          <line x1="679" y1="105" x2="850" y2="105" stroke="#22c55e" stroke-width="2.4" />
+          <line x1="679" y1="131" x2="850" y2="131" stroke="#3b82f6" stroke-width="2.4" />
+          <polyline id="rgb1-com-wire" points="850,145 720,145 720,340 679,340" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 3" />
+        </g>
+
+        <!-- ==================== WIRE GROUP 3: LED RGB #2 (PB5=R2, PB8=G2, PB9=B2) ==================== -->
+        <g class="wire-group" data-group="rgb2">
+          <polyline points="679,179 728,179 728,220 850,220" fill="none" stroke="#ef4444" stroke-width="2.4" />
+          <polyline points="679,205 722,205 722,238 850,238" fill="none" stroke="#22c55e" stroke-width="2.4" />
+          <polyline points="679,231 714,231 714,256 850,256" fill="none" stroke="#3b82f6" stroke-width="2.4" />
+          <polyline id="rgb2-com-wire" points="850,271 720,271 720,340 679,340" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 3" />
+        </g>
+
+        <!-- ==================== WIRE GROUP 4: OLED I2C ==================== -->
+        <g class="wire-group" data-group="oled">
+          <polyline points="679,280 765,280 765,345 850,345" fill="none" stroke="#06b6d4" stroke-width="2.4" />
+          <polyline points="679,310 755,310 755,362 850,362" fill="none" stroke="#14b8a6" stroke-width="2.4" />
+          <polyline points="679,340 745,340 745,379 850,379" fill="none" stroke="#dc2626" stroke-width="2.4" />
+          <polyline points="679,370 735,370 735,396 850,396" fill="none" stroke="#64748b" stroke-width="2.4" />
+        </g>
+
+        <!-- ==================== WIRE GROUP 4B: 2x PULL-UP BUTTONS (SW1=PA8, SW2=PB15) ==================== -->
+        <g class="wire-group" data-group="btn">
+          <polyline points="679,403 785,403 785,472 850,472" fill="none" stroke="#a855f7" stroke-width="2.4" />
+          <polyline points="679,429 775,429 775,492 850,492" fill="none" stroke="#a855f7" stroke-width="2.4" />
+          <polyline points="679,370 710,370 710,504 850,504" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="4 3" />
+        </g>
+
+        <!-- ==================== WIRE GROUP 5: USB-TTL (CONSOLE 2) ==================== -->
+        <g class="wire-group" data-group="uart">
+          <polyline points="679,464 755,464 755,576 850,576" fill="none" stroke="#eab308" stroke-width="2.5" />
+          <polyline points="679,370 698,370 698,593 850,593" fill="none" stroke="#64748b" stroke-width="2.2" />
+        </g>
+
+        <!-- ==================== WIRE GROUP 6: ST-LINK V2 (3 dây: bỏ 3.3V) ==================== -->
+        <g class="wire-group" data-group="swd">
+          <text x="468" y="566" text-anchor="middle" font-size="11" font-weight="700" fill="#ef4444">✕</text>
+          <line x1="514" y1="544" x2="514" y2="582" stroke="#8b5cf6" stroke-width="2.4" />
+          <line x1="560" y1="544" x2="560" y2="582" stroke="#6366f1" stroke-width="2.4" />
+          <line x1="606" y1="544" x2="606" y2="582" stroke="#64748b" stroke-width="2.4" />
+        </g>
+      </svg>
+    </div>
+
+    <!-- Bottom 2-Column Section: RGB Pinout Guide + Interactive Soldering Checklist -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+      <!-- Left: RGB LED 4-Pin Identification & Soldering Tips -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <h2 class="text-sm font-bold flex items-center gap-2">💡 Cách nhìn chân LED RGB 4 chân (5mm)</h2>
+        <div class="bg-[var(--sidebar)] border border-[var(--border)] rounded-lg p-3">
+          <svg viewBox="0 0 260 135" class="w-full h-auto">
+            <path d="M 92 52 L 92 28 A 38 30 0 0 1 168 28 L 168 52 Z" fill="rgba(148,163,184,0.18)" stroke="var(--foreground)" stroke-width="1.8" />
+            <line x1="86" y1="52" x2="174" y2="52" stroke="var(--foreground)" stroke-width="2.2" />
+            <text x="42" y="34" text-anchor="middle" font-size="10" font-weight="700" fill="#ef4444">Cạnh vát</text>
+            <text x="42" y="46" text-anchor="middle" font-size="9.5" fill="var(--muted-foreground)">(bên trái)</text>
+            <line x1="69" y1="38" x2="88" y2="38" stroke="#ef4444" stroke-width="1.5" />
+
+            <line x1="103" y1="52" x2="103" y2="96" stroke="#ef4444" stroke-width="3" />
+            <line x1="121" y1="52" x2="121" y2="114" stroke="#94a3b8" stroke-width="3.4" />
+            <line x1="139" y1="52" x2="139" y2="96" stroke="#22c55e" stroke-width="3" />
+            <line x1="157" y1="52" x2="157" y2="92" stroke="#3b82f6" stroke-width="3" />
+
+            <text x="103" y="110" text-anchor="middle" font-size="11" font-weight="700" fill="#ef4444">R</text>
+            <text x="121" y="129" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--foreground)">CHUNG</text>
+            <text x="139" y="110" text-anchor="middle" font-size="11" font-weight="700" fill="#22c55e">G</text>
+            <text x="157" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#3b82f6">B</text>
+          </svg>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
+            Đặt <strong>cạnh vát nằm bên trái</strong>, thứ tự 4 chân từ trái sang phải là <strong>R – Chân chung (dài nhất) – G – B</strong>.
+            Với LED <strong>Dương chung (Common Anode)</strong>, chân dài nhất nối lên <code>3.3V</code> (qua trở hạn dòng <code>220Ω–330Ω</code>) và STM32 xuất mức <code>LOW (0)</code> để bật sáng.
+          </p>
+        </div>
+
+        <div class="space-y-2 text-xs">
+          <h3 class="font-bold">🔧 Ghi chú phần cứng thực tế Nhóm 9</h3>
+          <ul class="list-disc pl-4 space-y-1 text-[var(--muted-foreground)]">
+            <li><strong>Máy 1 (M1):</strong> LED <code>PB12(R) / PB13(G) / PB14(B)</code>, nút <code>PA8</code> (Pull-Up về GND).</li>
+            <li><strong>Máy 2 (M2):</strong> LED <code>PB5(R) / PB8(G) / PB9(B)</code>, nút <code>PB15</code> (Pull-Up về GND).</li>
+            <li><strong>Quét RGB 0.5 ms:</strong> Firmware STM32 quét luân phiên từng kênh mỗi <code>0.5 ms</code> trong <code>SysTick</code> nên dùng chung trở chân <code>3.3V</code> vẫn sáng đều và lên màu chuẩn.</li>
+            <li>Dây SPI (<code>SCK/MOSI/MISO/CS/SLAVE_RDY</code>) đi ngắn <code>&lt;= 15 cm</code> để sạch nhiễu ở <code>250 kHz</code>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Right (2 cols): Interactive Soldering Checklist -->
+      <div class="lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h2 class="text-sm font-bold">✅ Checklist từng mối hàn (tick khi kiểm tra xong)</h2>
+          <div class="flex items-center gap-3">
+            <span id="progress-text" class="text-xs font-mono font-semibold text-[var(--primary)]">0 / 25 mối hàn</span>
+            <button onclick="resetChecklist()" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline">Đặt lại</button>
+          </div>
+        </div>
+        <div class="w-full h-2 rounded-full bg-[var(--sidebar)] overflow-hidden">
+          <div id="progress-bar" class="h-full bg-[var(--primary)] transition-all duration-200" style="width: 0%"></div>
+        </div>
+
+        <div id="checklist-container" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-1"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let rgbMode = 'ca';
+    let activeNet = 'all';
+
+    const checklistData = [
+      {
+        group: 'spi',
+        title: '1. Bus SPI + Nguồn 5V/GND (ESP32 ↔ STM32)',
+        items: [
+          { id: 's1', from: 'ESP32 GPIO18',   to: 'STM32 PA5 (A5)', note: 'SPI SCK (250 kHz)' },
+          { id: 's2', from: 'ESP32 GPIO23',   to: 'STM32 PA7 (A7)', note: 'SPI MOSI' },
+          { id: 's3', from: 'ESP32 GPIO19',   to: 'STM32 PA6 (A6)', note: 'SPI MISO' },
+          { id: 's4', from: 'ESP32 GPIO5',    to: 'STM32 PA4 (A4)', note: 'SPI CS / EXTI4' },
+          { id: 's5', from: 'ESP32 GPIO27',   to: 'STM32 PB0 (B0)', note: 'SLAVE_RDY' },
+          { id: 's6', from: 'ESP32 VIN / 5V', to: 'STM32 5V',       note: 'Cấp 5V chung từ USB ESP32 (KHÔNG nối 3.3V!)' },
+          { id: 's7', from: 'ESP32 GND',      to: 'STM32 GND (G)',  note: 'Nối chung GND toàn mạch' },
+        ]
+      },
+      {
+        group: 'rgb1',
+        title: '2. LED RGB #1 — Máy giặt 1 (PB12, PB13, PB14)',
+        items: [
+          { id: 'r1', from: 'STM32 PB12 (B12)', to: 'LED1 Đỏ (R1)',        note: 'Kênh Đỏ — Máy 1' },
+          { id: 'r2', from: 'STM32 PB13 (B13)', to: 'LED1 Xanh lá (G1)',   note: 'Kênh Xanh lá — Máy 1' },
+          { id: 'r3', from: 'STM32 PB14 (B14)', to: 'LED1 Xanh dương (B1)', note: 'Kênh Xanh dương — Máy 1' },
+          { id: 'r4', from: 'LED1 Chân chung',  to: 'GND (CC) / 3.3V (CA)', note: 'dynamic-com' },
+        ]
+      },
+      {
+        group: 'rgb2',
+        title: '3. LED RGB #2 — Máy giặt 2 (PB5, PB8, PB9)',
+        items: [
+          { id: 'r5', from: 'STM32 PB5 (B5)',  to: 'LED2 Đỏ (R2)',        note: 'Kênh Đỏ — Máy 2' },
+          { id: 'r6', from: 'STM32 PB8 (B8)',  to: 'LED2 Xanh lá (G2)',   note: 'Kênh Xanh lá — Máy 2' },
+          { id: 'r7', from: 'STM32 PB9 (B9)',  to: 'LED2 Xanh dương (B2)', note: 'Kênh Xanh dương — Máy 2' },
+          { id: 'r8', from: 'LED2 Chân chung', to: 'GND (CC) / 3.3V (CA)', note: 'dynamic-com' },
+        ]
+      },
+      {
+        group: 'btn',
+        title: '4. 2× Nút bấm Pull-Up (SW1, SW2)',
+        items: [
+          { id: 'b1', from: 'STM32 PA8 (A8)',   to: 'SW1 (Nút Máy 1) → GND', note: 'Input Pull-Up (nhấn = LOW)' },
+          { id: 'b2', from: 'STM32 PB15 (B15)', to: 'SW2 (Nút Máy 2) → GND', note: 'Input Pull-Up (nhấn = LOW)' },
+        ]
+      },
+      {
+        group: 'oled',
+        title: '5. OLED 0.96" SSD1306 I2C (0x3C)',
+        items: [
+          { id: 'o1', from: 'STM32 PB6 (B6)', to: 'OLED SCL', note: 'I2C Clock' },
+          { id: 'o2', from: 'STM32 PB7 (B7)', to: 'OLED SDA', note: 'I2C Data' },
+          { id: 'o3', from: 'STM32 3.3V',     to: 'OLED VCC', note: 'Nguồn 3.3V' },
+          { id: 'o4', from: 'STM32 GND',      to: 'OLED GND', note: 'Chung GND' },
+        ]
+      },
+      {
+        group: 'uart',
+        title: '6. USB-TTL 3.3V (Console 2 của STM32)',
+        items: [
+          { id: 'u1', from: 'STM32 PA9 (A9)', to: 'USB-TTL RXD', note: 'USART1 TX 115200' },
+          { id: 'u2', from: 'STM32 GND',      to: 'USB-TTL GND', note: 'Bỏ trống chân VCC USB-TTL!' },
+        ]
+      },
+      {
+        group: 'swd',
+        title: '7. Mạch nạp ST-Link V2 (Header 4 chân đáy Blue Pill)',
+        items: [
+          { id: 'w1', from: 'ST-Link SWDIO / SWCLK', to: 'Blue Pill SWDIO / SWCLK', note: 'PA13 / PA14' },
+          { id: 'w2', from: 'ST-Link GND',           to: 'Blue Pill GND',           note: 'KHÔNG cắm dây 3.3V ST-Link khi ESP32 đang cắm USB!' },
+        ]
+      }
+    ];
+
+    const checkedState = {};
+
+    function renderChecklist() {
+      const container = document.getElementById('checklist-container');
+      container.innerHTML = '';
+
+      checklistData.forEach(sec => {
+        if (activeNet !== 'all' && activeNet !== sec.group) return;
+
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-lg bg-[var(--sidebar)] border border-[var(--border)] space-y-2';
+
+        const heading = document.createElement('div');
+        heading.className = 'font-bold text-[var(--foreground)] pb-1 border-b border-[var(--border)]';
+        heading.textContent = sec.title;
+        card.appendChild(heading);
+
+        sec.items.forEach(item => {
+          const isChecked = !!checkedState[item.id];
+          const row = document.createElement('label');
+          row.className = 'flex items-start gap-2 cursor-pointer leading-snug ' + (isChecked ? 'check-done' : '');
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = isChecked;
+          cb.className = 'mt-0.5 accent-[var(--primary)]';
+          cb.onchange = () => {
+            checkedState[item.id] = cb.checked;
+            renderChecklist();
+          };
+
+          const toText = item.note === 'dynamic-com'
+            ? (rgbMode === 'cc' ? 'Bus GND chung' : 'STM32 3.3V (qua trở)')
+            : item.to;
+          const noteText = item.note === 'dynamic-com'
+            ? (rgbMode === 'cc' ? 'Âm chung (BSP_RGB_ACTIVE_LOW = 0)' : 'Dương chung (BSP_RGB_ACTIVE_LOW = 1)')
+            : item.note;
+
+          const text = document.createElement('div');
+          text.innerHTML = `<span class="font-mono font-semibold text-[var(--foreground)]">${item.from}</span> <span class="text-[var(--muted-foreground)]">→</span> <span class="font-mono font-semibold text-[var(--foreground)]">${toText}</span><div class="text-[11px] text-[var(--muted-foreground)]">${noteText}</div>`;
+
+          row.appendChild(cb);
+          row.appendChild(text);
+          card.appendChild(row);
+        });
+
+        container.appendChild(card);
+      });
+
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const total = checklistData.reduce((acc, g) => acc + g.items.length, 0);
+      const done = Object.values(checkedState).filter(Boolean).length;
+      document.getElementById('progress-text').textContent = `${done} / ${total} mối hàn`;
+      document.getElementById('progress-bar').style.width = `${Math.round((done / total) * 100)}%`;
+    }
+
+    function resetChecklist() {
+      Object.keys(checkedState).forEach(k => delete checkedState[k]);
+      renderChecklist();
+    }
+
+    function filterNet(net) {
+      activeNet = net;
+      document.querySelectorAll('.net-btn').forEach(btn => {
+        const isMe = btn.getAttribute('data-net') === net;
+        btn.className = isMe
+          ? 'net-btn px-3 py-1.5 text-xs font-semibold rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+          : 'net-btn px-3 py-1.5 text-xs font-medium rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]';
+      });
+
+      document.querySelectorAll('.wire-group').forEach(g => {
+        const grp = g.getAttribute('data-group');
+        g.classList.remove('wire-dimmed', 'wire-active');
+        if (net !== 'all') {
+          if (grp === net) g.classList.add('wire-active');
+          else g.classList.add('wire-dimmed');
+        }
+      });
+
+      renderChecklist();
+    }
+
+    function setRgbMode(mode) {
+      rgbMode = mode;
+      const isCC = mode === 'cc';
+
+      document.getElementById('btn-cc').className = isCC
+        ? 'px-2.5 py-1 text-xs font-semibold rounded bg-[var(--primary)] text-[var(--primary-foreground)] transition'
+        : 'px-2.5 py-1 text-xs font-medium rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition';
+      document.getElementById('btn-ca').className = !isCC
+        ? 'px-2.5 py-1 text-xs font-semibold rounded bg-[var(--primary)] text-[var(--primary-foreground)] transition'
+        : 'px-2.5 py-1 text-xs font-medium rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition';
+
+      const sub = isCC ? 'Common Cathode • Chân chung → GND' : 'Common Anode • Chân chung → 3.3V';
+      const lbl = isCC ? 'COM → GND' : 'COM → 3.3V';
+      const col = isCC ? '#64748b' : '#dc2626';
+      const targetY = isCC ? '370' : '340';
+
+      ['1', '2'].forEach(n => {
+        document.getElementById(`rgb${n}-subtitle`).textContent = sub;
+        const lEl = document.getElementById(`rgb${n}-com-label`);
+        lEl.textContent = lbl;
+        lEl.setAttribute('fill', col);
+        const wEl = document.getElementById(`rgb${n}-com-wire`);
+        wEl.setAttribute('stroke', col);
+        const startY = n === '1' ? '145' : '271';
+        wEl.setAttribute('points', `850,${startY} 720,${startY} 720,${targetY} 679,${targetY}`);
+      });
+
+      renderChecklist();
+    }
+
+    setRgbMode('ca');
+  </script>
+</body>
+</html>
