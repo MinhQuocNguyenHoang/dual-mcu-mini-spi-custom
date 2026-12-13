@@ -417,6 +417,12 @@ def golden_predict_ble_command(raw_cmd: str, start_seq: int) -> Tuple[bool, str,
             return None, "ERR_OUT_OF_RANGE"
         return val, "OK"
 
+    if op == "HELP" and len(tokens) == 1:
+        return True, "LOCAL_CMD", []
+
+    if op == "TRACE" and len(tokens) == 2 and tokens[1] in ("ON", "OFF"):
+        return True, "LOCAL_CMD", []
+
     if op == "PING" and len(tokens) == 1:
         f, _, _ = encode_frame_golden(1, SPI_FRAME_REQ, seq, CMD_PING, b"")
         return True, "OK", [f]
@@ -463,6 +469,10 @@ def golden_predict_ble_command(raw_cmd: str, start_seq: int) -> Tuple[bool, str,
         if len(tokens) < 2:
             return False, "ERR_SYNTAX", []
         sub = tokens[1]
+        if sub in ("ON", "OFF", "HELP") and len(tokens) == 2:
+            return True, "LOCAL_CMD", []
+        if sub == "MODE" and len(tokens) == 3 and tokens[2] in ("ON", "OFF"):
+            return True, "LOCAL_CMD", []
         if sub == "CRC" and len(tokens) == 2:
             valid_f, _, _ = encode_frame_golden(1, SPI_FRAME_REQ, seq, CMD_PING, b"")
             corrupted_f = valid_f[:-1] + bytes([valid_f[-1] ^ 0x01])
@@ -685,6 +695,8 @@ class DualMcuTestHarness:
         if not parse_ok:
             self.emit(f"  -> Bộ lọc BLE Parser trên ESP32 phải CHẶN lệnh này với lỗi: {parse_reason}")
             self.emit("  -> KHÔNG có bất kỳ khung SPI nào được phát xuống STM32.")
+        elif parse_reason == "LOCAL_CMD":
+            self.emit("  -> Lệnh điều khiển chế độ Test/Trace cục bộ trên ESP32 (không tiêu tốn SEQ, không phát khung SPI).")
         else:
             is_burst = upper.startswith("TEST BURST")
             show_limit = 2 if (is_burst and self.quiet_burst and len(expected_mosi_list) > 3) else len(expected_mosi_list)
@@ -728,6 +740,11 @@ class DualMcuTestHarness:
             self._record_check(
                 rc != 0 and len(actual_mosi_list) == 0,
                 f"ESP32 chặn đúng lệnh sai ({parse_reason}), số khung SPI phát ra = {len(actual_mosi_list)}",
+            )
+        elif parse_reason == "LOCAL_CMD":
+            self._record_check(
+                rc == 0 and len(actual_mosi_list) == 0,
+                "Lệnh điều khiển chế độ Test thực thi cục bộ thành công, giữ nguyên SEQ",
             )
         else:
             is_burst = upper.startswith("TEST BURST")
@@ -813,6 +830,7 @@ def run_raw_hex_calculator(hex_str: str, bitwise: bool, bridge: CBridge):
 
 
 def run_full_16_suite(harness: DualMcuTestHarness):
+    harness.run_action("TEST MODE ON", "TC-00: Bật chế độ chứng minh Custom SPI (in full Hex MOSI/MISO & CRC-16 trên ESP32)", expected_notify="TEST MODE ON")
     harness.run_action("PING", "TC-03a: Kiểm tra kết nối SPI cơ bản (PING -> 0x55)", expected_notify="OK PING")
     harness.run_action("STAT", "TC-03b: Đọc trạng thái khởi tạo 2 máy giặt (M1, M2 đều IDLE)", expected_notify="M1:IDLE(0) M2:IDLE(0)")
     harness.run_action("BOOK 1", "TC-04a: Đặt trước Máy 1 (IDLE -> BOOKED 30s, LED Vàng)", expected_notify="M1 BOOKED 30s")

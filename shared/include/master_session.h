@@ -55,6 +55,7 @@ extern "C"
         spi_parser_t parser;
 
         /* State used by local TEST fault-injection commands */
+        bool trace_mode;
         bool crc_corrupted;
         bool idemp_second_pass;
         uint8_t burst_total;

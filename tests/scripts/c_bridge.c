@@ -22,7 +22,7 @@
 #include "spi_proto.h"
 
 #define MAX_LOG_LINES   (128U)
-#define MAX_LINE_LEN    (192U)
+#define MAX_LINE_LEN    (256U)
 #define MAX_TX_BUF_LEN  (64U)
 #define SIM_RB_SIZE     (128U)
 

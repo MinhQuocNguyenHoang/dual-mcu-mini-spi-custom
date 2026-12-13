@@ -2,7 +2,7 @@
 #include "stm32f103xb.h"
 #include "ring_buffer.h"
 #include <stddef.h>
-#define UART_TX_BUFFER_SIZE 256
+#define UART_TX_BUFFER_SIZE 512
 #define UART_RX_BUFFER_SIZE 128
 static uint8_t uart_tx_buffer[UART_TX_BUFFER_SIZE]; /*chứa dữ liệu đang chờ truyền*/
 static uint8_t uart_rx_buffer[UART_RX_BUFFER_SIZE]; /*chứa dữ liệu đang chờ đọc*/
@@ -73,6 +73,24 @@ void bsp_uart_log_send_string(const char *str)
         str++;
     }
 }
+void hal_uart_log(const char *line)
+{
+    if (line == NULL)
+    {
+        return;
+    }
+    while (*line != '\0')
+    {
+        if (bsp_uart_log_send_char((uint8_t)(*line)) == 0U)
+        {
+            break; /* Non-blocking: drop excess bytes during heavy burst so SPI/OLED never stall */
+        }
+        line++;
+    }
+    (void)bsp_uart_log_send_char((uint8_t)'\r');
+    (void)bsp_uart_log_send_char((uint8_t)'\n');
+}
+
 uint8_t bsp_uart_log_read_char(uint8_t *p_data)
 {
     if (p_data == NULL)

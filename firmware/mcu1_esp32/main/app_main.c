@@ -148,4 +148,6 @@ void app_main(void)
         hal_console_log("[0ms][ERROR] ble_gatt_svc_init failed");
         return;
     }
+
+    esp32_console_start_rx(on_ble_cmd_received);
 }

@@ -8,7 +8,7 @@
 #include "hal_spi_master.h"
 #include "hal_time.h"
 
-#define MASTER_LOG_BUF_SIZE     (160U)
+#define MASTER_LOG_BUF_SIZE     (256U)
 #define MASTER_NOTIFY_BUF_SIZE  (64U)
 #define MASTER_NOISE_PREFIX_LEN (4U)
 
@@ -16,9 +16,149 @@ static const uint8_t s_noise_prefix[MASTER_NOISE_PREFIX_LEN] = {
     0x00U, 0xFFU, 0x12U, 0x34U
 };
 
+static const char *frame_type_str(uint8_t type)
+{
+    switch (type) {
+        case (uint8_t)SPI_FRAME_REQ:  return "REQ";
+        case (uint8_t)SPI_FRAME_ACK:  return "ACK";
+        case (uint8_t)SPI_FRAME_NACK: return "NACK";
+        default:                      return "UNK";
+    }
+}
+
+static void format_hex_bytes(const uint8_t *buf, size_t len, char *out, size_t out_cap)
+{
+    size_t pos = 0U;
+    if (out_cap == 0U) {
+        return;
+    }
+    out[0] = '\0';
+    for (size_t i = 0U; i < len; i++) {
+        int n = snprintf(&out[pos], out_cap - pos, "%s%02X", (i > 0U) ? " " : "", (unsigned)buf[i]);
+        if ((n < 0) || ((size_t)n >= (out_cap - pos))) {
+            break;
+        }
+        pos += (size_t)n;
+    }
+}
+
+static bool should_trace_wire(const master_session_t *ctx)
+{
+    if (!ctx->trace_mode) {
+        return false;
+    }
+    if ((ctx->active_cmd.test_kind == BLE_TEST_BURST) && (ctx->burst_done >= 2U)) {
+        return false;
+    }
+    return true;
+}
+
+/* Print full raw hex + decoded Custom SPI fields & CRC-16 verification */
+static void log_spi_wire_proof(uint32_t now_ms, bool is_mosi, const uint8_t *buf, size_t len)
+{
+    char hex_str[136];
+    char pl_str[80];
+    char line[MASTER_LOG_BUF_SIZE];
+
+    format_hex_bytes(buf, len, hex_str, sizeof(hex_str));
+    snprintf(line, sizeof(line),
+             "[%lums][%s] (%2uB): %s",
+             (unsigned long)now_ms,
+             is_mosi ? "SPI_MOSI " : "SPI_MISO ",
+             (unsigned)len,
+             hex_str);
+    hal_console_log(line);
+
+    size_t sof_idx = len;
+    for (size_t i = 0U; i < len; i++) {
+        if (buf[i] == SPI_PROTO_SOF) {
+            sof_idx = i;
+            break;
+        }
+    }
+
+    if (sof_idx >= len) {
+        snprintf(line, sizeof(line),
+                 "[%lums][SPI_PROOF] %s: NO_SOF (0xA5 not found -> line disconnected/noise)",
+                 (unsigned long)now_ms,
+                 is_mosi ? "MOSI" : "MISO");
+        hal_console_log(line);
+        return;
+    }
+
+    const uint8_t *pkt = &buf[sof_idx];
+    size_t rem = len - sof_idx;
+    if (rem < SPI_PROTO_MIN_FRAME_SIZE) {
+        snprintf(line, sizeof(line),
+                 "[%lums][SPI_PROOF] %s: TRUNCATED_FRAME (%uB < 7B)",
+                 (unsigned long)now_ms,
+                 is_mosi ? "MOSI" : "MISO",
+                 (unsigned)rem);
+        hal_console_log(line);
+        return;
+    }
+
+    uint8_t ver_type = pkt[1];
+    uint8_t ver      = (uint8_t)((ver_type >> 4) & 0x0FU);
+    uint8_t ftype    = (uint8_t)(ver_type & 0x0FU);
+    uint8_t seq      = pkt[2];
+    uint8_t cmd      = pkt[3];
+    uint8_t plen     = pkt[4];
+    size_t  need     = (size_t)SPI_PROTO_MIN_FRAME_SIZE + (size_t)plen;
+
+    if ((plen > SPI_PROTO_MAX_PAYLOAD) || (rem < need)) {
+        snprintf(line, sizeof(line),
+                 "[%lums][SPI_PROOF] %s: SOF=0xA5 VER=%u TYPE=%s SEQ=%u CMD=0x%02X BAD_LEN=%u",
+                 (unsigned long)now_ms,
+                 is_mosi ? "MOSI" : "MISO",
+                 (unsigned)ver,
+                 frame_type_str(ftype),
+                 (unsigned)seq,
+                 (unsigned)cmd,
+                 (unsigned)plen);
+        hal_console_log(line);
+        return;
+    }
+
+    uint16_t wire_crc = (uint16_t)(((uint16_t)pkt[5U + plen] << 8) | (uint16_t)pkt[6U + plen]);
+    uint16_t calc_crc = spi_proto_crc16(pkt, (size_t)5U + (size_t)plen);
+    size_t   pad_len  = rem - need;
+
+    format_hex_bytes(&pkt[5], (plen <= 12U) ? plen : 12U, pl_str, sizeof(pl_str));
+
+    char prefix_note[24];
+    if (sof_idx > 0U) {
+        snprintf(prefix_note, sizeof(prefix_note), "NOISE=%uB ", (unsigned)sof_idx);
+    } else {
+        prefix_note[0] = '\0';
+    }
+
+    snprintf(line, sizeof(line),
+             "[%lums][SPI_PROOF] %s: %sSOF=0xA5 VER=%u %s(0x%02X) SEQ=%u CMD=%s(0x%02X) LEN=%u PL=[%s] CRC=0x%04X CALC=0x%04X [%s] PAD=%uB",
+             (unsigned long)now_ms,
+             is_mosi ? "MOSI" : "MISO",
+             prefix_note,
+             (unsigned)ver,
+             frame_type_str(ftype),
+             (unsigned)ver_type,
+             (unsigned)seq,
+             spi_cmd_str((spi_cmd_t)cmd),
+             (unsigned)cmd,
+             (unsigned)plen,
+             pl_str,
+             (unsigned)wire_crc,
+             (unsigned)calc_crc,
+             (wire_crc == calc_crc) ? "CRC_OK" : "BAD_CRC!",
+             (unsigned)pad_len);
+    hal_console_log(line);
+}
+
 /* Assert CS and kick off non-blocking SPI write */
 static bool kick_spi_write(master_session_t *ctx, uint32_t now_ms)
 {
+    if (should_trace_wire(ctx)) {
+        log_spi_wire_proof(now_ms, true, ctx->tx_buf, ctx->tx_len);
+    }
     hal_spi_master_cs_low();
     if (hal_spi_master_start_write(ctx->tx_buf, ctx->tx_len) == HAL_SPI_OK) {
         ctx->phase_start_ms = now_ms;
@@ -346,6 +486,36 @@ static void start_next_request(master_session_t *ctx, uint32_t now_ms)
     ctx->q_tail     = (uint8_t)((ctx->q_tail + 1U) % MASTER_CMD_QUEUE_DEPTH);
     ctx->q_count--;
 
+    /* Local console/BLE control commands (do not consume SPI SEQ or send over SPI) */
+    if (ctx->active_cmd.test_kind == BLE_TEST_MODE_ON) {
+        ctx->trace_mode = true;
+        snprintf(log_line, sizeof(log_line),
+                 "[%lums][TEST_MODE] ENABLED — Custom SPI Wire-Hex & CRC-16 Proof ON",
+                 (unsigned long)now_ms);
+        hal_console_log(log_line);
+        hal_ble_notify_status("TEST MODE ON");
+        ctx->state = MASTER_ST_IDLE;
+        return;
+    }
+    if (ctx->active_cmd.test_kind == BLE_TEST_MODE_OFF) {
+        ctx->trace_mode = false;
+        snprintf(log_line, sizeof(log_line),
+                 "[%lums][TEST_MODE] DISABLED — Standard concise log mode",
+                 (unsigned long)now_ms);
+        hal_console_log(log_line);
+        hal_ble_notify_status("TEST MODE OFF");
+        ctx->state = MASTER_ST_IDLE;
+        return;
+    }
+    if (ctx->active_cmd.test_kind == BLE_TEST_HELP) {
+        hal_console_log("[HELP] Commands: TEST MODE ON | TEST MODE OFF | PING | STAT | BOOK <1..2> | CANCEL <1..2>");
+        hal_console_log("[HELP]           START <1..2> [5..240] | EXT <1..2> | RESET <1..2>");
+        hal_console_log("[HELP] SPI Proof: TEST CRC | TEST IDEMP [1..2] | TEST NOISE | TEST VER | TEST CMD | TEST BURST [1..50]");
+        hal_ble_notify_status("OK HELP");
+        ctx->state = MASTER_ST_IDLE;
+        return;
+    }
+
     ctx->active_seq        = ctx->next_seq++;
     ctx->retry_count       = 0U;
     ctx->tx_start_ms       = now_ms;
@@ -489,6 +659,8 @@ void master_session_step(master_session_t *ctx)
 
         case MASTER_ST_WAIT_RX_DONE:
             if (hal_spi_master_poll_done()) {
+                uint8_t raw_rx[SPI_PROTO_FIXED_READ_LEN];
+                size_t  raw_rx_len = 0U;
                 uint8_t b = 0U;
                 spi_frame_t resp;
                 spi_parse_result_t res = PROTO_PARSE_IN_PROGRESS;
@@ -496,15 +668,22 @@ void master_session_step(master_session_t *ctx)
                 hal_spi_master_cs_high();
                 spi_parser_reset(&ctx->parser);
 
+                while ((raw_rx_len < SPI_PROTO_FIXED_READ_LEN) && hal_spi_master_pop_rx_byte(&b)) {
+                    raw_rx[raw_rx_len++] = b;
+                }
+
+                if (should_trace_wire(ctx)) {
+                    log_spi_wire_proof(now_ms, false, raw_rx, raw_rx_len);
+                }
+
                 /* First byte in Read phase must be SOF (0xA5); 0xFF/0x00 usually means disconnected MISO */
-                if (!hal_spi_master_pop_rx_byte(&b) || (b != SPI_PROTO_SOF)) {
+                if ((raw_rx_len == 0U) || (raw_rx[0] != SPI_PROTO_SOF)) {
                     handle_retry_or_fail(ctx, now_ms, "BAD_SOF");
                     break;
                 }
 
-                res = spi_parser_feed_byte(&ctx->parser, b, &resp);
-                while ((res == PROTO_PARSE_IN_PROGRESS) && hal_spi_master_pop_rx_byte(&b)) {
-                    res = spi_parser_feed_byte(&ctx->parser, b, &resp);
+                for (size_t idx = 0U; (idx < raw_rx_len) && (res == PROTO_PARSE_IN_PROGRESS); idx++) {
+                    res = spi_parser_feed_byte(&ctx->parser, raw_rx[idx], &resp);
                 }
 
                 if ((res == PROTO_PARSE_FRAME_OK) &&

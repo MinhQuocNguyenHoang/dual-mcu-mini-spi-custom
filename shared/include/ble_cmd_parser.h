@@ -39,7 +39,10 @@ typedef enum {
     BLE_TEST_NOISE,
     BLE_TEST_VER,
     BLE_TEST_CMD,
-    BLE_TEST_BURST
+    BLE_TEST_BURST,
+    BLE_TEST_MODE_ON,
+    BLE_TEST_MODE_OFF,
+    BLE_TEST_HELP
 } ble_test_kind_t;
 
 typedef struct {

@@ -146,6 +146,30 @@ static ble_parse_status_t parse_test_arg(const char *arg, ble_parsed_cmd_t *out_
 {
     arg = skip_ws(arg);
 
+    if ((strncmp(arg, "MODE", 4U) == 0) && is_ws(arg[4])) {
+        const char *m = skip_ws(&arg[5]);
+        if (strcmp(m, "ON") == 0) {
+            out_cmd->test_kind = BLE_TEST_MODE_ON;
+            return BLE_PARSE_OK;
+        }
+        if (strcmp(m, "OFF") == 0) {
+            out_cmd->test_kind = BLE_TEST_MODE_OFF;
+            return BLE_PARSE_OK;
+        }
+        return BLE_PARSE_ERR_SYNTAX;
+    }
+    if (strcmp(arg, "ON") == 0) {
+        out_cmd->test_kind = BLE_TEST_MODE_ON;
+        return BLE_PARSE_OK;
+    }
+    if (strcmp(arg, "OFF") == 0) {
+        out_cmd->test_kind = BLE_TEST_MODE_OFF;
+        return BLE_PARSE_OK;
+    }
+    if (strcmp(arg, "HELP") == 0) {
+        out_cmd->test_kind = BLE_TEST_HELP;
+        return BLE_PARSE_OK;
+    }
     if (strcmp(arg, "CRC") == 0) {
         out_cmd->cmd       = CMD_PING;
         out_cmd->test_kind = BLE_TEST_CRC;
@@ -290,6 +314,22 @@ ble_parse_status_t ble_cmd_parse(const uint8_t *data, size_t len, ble_parsed_cmd
     }
     if ((slen >= 6U) && (strncmp(s, "RESET", 5U) == 0) && is_ws(s[5])) {
         return parse_single_machine_cmd(&s[6], CMD_RESET, out_cmd);
+    }
+    if (strcmp(s, "HELP") == 0) {
+        out_cmd->test_kind = BLE_TEST_HELP;
+        return BLE_PARSE_OK;
+    }
+    if ((slen >= 6U) && (strncmp(s, "TRACE", 5U) == 0) && is_ws(s[5])) {
+        const char *t = skip_ws(&s[6]);
+        if (strcmp(t, "ON") == 0) {
+            out_cmd->test_kind = BLE_TEST_MODE_ON;
+            return BLE_PARSE_OK;
+        }
+        if (strcmp(t, "OFF") == 0) {
+            out_cmd->test_kind = BLE_TEST_MODE_OFF;
+            return BLE_PARSE_OK;
+        }
+        return BLE_PARSE_ERR_SYNTAX;
     }
     if ((slen >= 5U) && (strncmp(s, "TEST", 4U) == 0) && is_ws(s[4])) {
         return parse_test_arg(&s[5], out_cmd);
