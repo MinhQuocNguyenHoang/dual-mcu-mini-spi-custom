@@ -12,8 +12,8 @@ extern "C" {
 
 /*
  * Blue Pill GPIO mapping (2 washers, avoiding JTAG/USB/BOOT1 pins):
- *   Washer 1: PB5(R), PB8(G), PB9(B), PB15(BTN)
- *   Washer 2: PB12(R), PB13(G), PB14(B), PA8(BTN)
+ *   Washer 1: PB12(R), PB13(G), PB14(B), PB15(BTN)
+ *   Washer 2: PB5(R), PB8(G), PB9(B), PA8(BTN)
  */
 void bsp_laundry_io_init(void);
 

@@ -9,8 +9,8 @@ typedef struct {
 } gpio_pin_t;
 
 static const gpio_pin_t rgb_pins[HAL_LAUNDRY_MACHINE_COUNT][3] = {
-    { {GPIOB, 5},  {GPIOB, 8},  {GPIOB, 9}  }, /* Washer 1: PB5(R), PB8(G), PB9(B) */
-    { {GPIOB, 12}, {GPIOB, 13}, {GPIOB, 14} }  /* Washer 2: PB12(R), PB13(G), PB14(B) */
+    { {GPIOB, 12}, {GPIOB, 13}, {GPIOB, 14} }, /* Washer 1: PB12(R), PB13(G), PB14(B) */
+    { {GPIOB, 5},  {GPIOB, 8},  {GPIOB, 9}  }  /* Washer 2: PB5(R), PB8(G), PB9(B) */
 };
 
 static const gpio_pin_t btn_pins[HAL_LAUNDRY_MACHINE_COUNT] = {

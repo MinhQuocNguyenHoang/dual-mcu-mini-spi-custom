@@ -10,8 +10,6 @@ static uint8_t  s_oled_present = 0;
 static uint8_t  s_oled_fb[OLED_PAGES][OLED_WIDTH];
 static uint8_t  s_oled_prev_fb[OLED_PAGES][OLED_WIDTH];
 static uint8_t  s_oled_fb_synced = 0;
-static uint8_t  s_anim_frame     = 0;
-static uint32_t s_last_anim_ms   = 0;
 /* Font 5x7 cho các ký tự cần dùng: ' ', '-', ':', '0'..'9', 'A'..'Z', 's' */
 static const uint8_t font5x7[][5] = {
     {0x00, 0x00, 0x00, 0x00, 0x00}, /* 0: ' ' */
@@ -326,9 +324,10 @@ static uint8_t append_u8_sec(char *buf, uint8_t pos, uint8_t val)
 static void fb_draw_washer(int16_t panel_x, uint8_t id, uint8_t state, uint8_t rem_sec, uint8_t anim)
 {
     char    label[12];
+    char    tag[3];
     uint8_t len = 0;
     int16_t tx;
-    int16_t wx = (int16_t)(panel_x + 13);
+    int16_t wx = (int16_t)(panel_x + 20);
     int16_t wy = 20;
     int16_t ww = 36;
     int16_t wh = 39;
@@ -336,10 +335,7 @@ static void fb_draw_washer(int16_t panel_x, uint8_t id, uint8_t state, uint8_t r
     int16_t cy = (int16_t)(wy + 24);
     uint8_t blink_on = (uint8_t)(((anim & 2U) == 0U) ? 1U : 0U);
 
-    /* Nhan trang thai & dem nguoc ngay duoi thanh tieu de (y = 11..17) */
-    label[len++] = 'M';
-    label[len++] = (char)('0' + id);
-    label[len++] = ':';
+    /* Nhan trang thai day du, de doc (FREE / BOOK 30s / WASH 15s / DONE) o y = 11..17 */
     if (state == LAUNDRY_ST_IDLE)
     {
         label[len++] = 'F'; label[len++] = 'R'; label[len++] = 'E'; label[len++] = 'E';
@@ -347,11 +343,14 @@ static void fb_draw_washer(int16_t panel_x, uint8_t id, uint8_t state, uint8_t r
     }
     else if (state == LAUNDRY_ST_BOOKED)
     {
-        label[len++] = 'B'; label[len++] = 'K'; label[len++] = ' ';
+        label[len++] = 'B'; label[len++] = 'O'; label[len++] = 'O'; label[len++] = 'K';
+        label[len++] = ' ';
         len = append_u8_sec(label, len, rem_sec);
     }
     else if (state == LAUNDRY_ST_WASHING)
     {
+        label[len++] = 'W'; label[len++] = 'A'; label[len++] = 'S'; label[len++] = 'H';
+        label[len++] = ' ';
         len = append_u8_sec(label, len, rem_sec);
     }
     else
@@ -361,6 +360,13 @@ static void fb_draw_washer(int16_t panel_x, uint8_t id, uint8_t state, uint8_t r
     }
     tx = (int16_t)(panel_x + (62 - (int16_t)(len * 6)) / 2);
     fb_draw_text(tx, 11, label, 1);
+
+    /* The nho [M1] / [M2] dat gon ben trai than may giat */
+    tag[0] = 'M';
+    tag[1] = (char)('0' + id);
+    tag[2] = '\0';
+    fb_rect((int16_t)(panel_x + 2), 22, 15, 11, 1);
+    fb_draw_text((int16_t)(panel_x + 4), 24, tag, 1);
 
     /* Vo may giat cua ngang bo goc (36x39 px) + 2 chan de */
     fb_hline((int16_t)(wx + 2), wy, (int16_t)(ww - 4), 1);
@@ -511,19 +517,15 @@ static void fb_flush_dirty_pages(void)
 
 void hal_oled_render_laundry(const hal_oled_view_t *view)
 {
-    uint32_t now_ms;
+    uint8_t anim;
 
     if ((s_oled_present == 0) || (view == NULL))
     {
         return;
     }
 
-    now_ms = hal_time_get_ms();
-    if ((uint32_t)(now_ms - s_last_anim_ms) >= 250U)
-    {
-        s_last_anim_ms = now_ms;
-        s_anim_frame   = (uint8_t)((s_anim_frame + 1U) & 3U);
-    }
+    /* Khoa pha truc tiep theo moc 250 ms de khong bao gio bi truot nhip voi main.c */
+    anim = (uint8_t)((hal_time_get_ms() / 250U) & 3U);
 
     fb_clear();
 
@@ -534,8 +536,8 @@ void hal_oled_render_laundry(const hal_oled_view_t *view)
     /* Vach ngan doc giua M1 va M2 */
     fb_vline(63, 9, 55, 1);
 
-    fb_draw_washer(0,  1, view->state[0], view->rem_sec[0], s_anim_frame);
-    fb_draw_washer(65, 2, view->state[1], view->rem_sec[1], s_anim_frame);
+    fb_draw_washer(0,  1, view->state[0], view->rem_sec[0], anim);
+    fb_draw_washer(65, 2, view->state[1], view->rem_sec[1], anim);
 
     fb_flush_dirty_pages();
 }
