@@ -15,7 +15,7 @@
 | **HAL Interfaces** | `hal/common/hal_time.h`, `hal/mcu1/hal_spi_master.h`, `hal/mcu1/hal_console.h`, `hal/mcu1/hal_ble_notify.h` | 4 hợp đồng trừu tượng phần cứng cho MCU1 |
 | **ESP32 Firmware** | `firmware/mcu1_esp32/main/app_main.c` | Khởi động hệ thống, `StaticTask`, `StaticQueue`, FreeRTOS Task Notification, TWDT 5s |
 | **ESP32 Firmware** | `firmware/mcu1_esp32/main/ble_gatt_svc.h/.c` | NimBLE Peripheral `LAUNDRY_BLE`, Custom GATT Service (Command + Status), spinlock bảo vệ biến chia sẻ |
-| **ESP32 Firmware** | `firmware/mcu1_esp32/main/esp32_spi_hal.h/.c` | VSPI Master Mode 0 (`250 kHz`), `CS` thủ công (`GPIO5`, trễ `60 us`), EXTI `SLAVE_RDY` (`GPIO27`), TX/RX Circular Buffer + DMA |
+| **ESP32 Firmware** | `firmware/mcu1_esp32/main/esp32_spi_hal.h/.c` | VSPI Master Mode 0 (`250 kHz`), `CS` thủ công (`GPIO5`, trễ `60 us`), EXTI `SLAVE_RDY` (`GPIO17`), TX/RX Circular Buffer + DMA |
 | **ESP32 Firmware** | `firmware/mcu1_esp32/main/esp32_console.h/.c` | PC Serial Console 1 (`USB-UART0`, `115200 bps`, tắt buffer `stdout`) và `hal_time_get_ms()` |
 
 ---
@@ -54,7 +54,7 @@
 
 ### 2.4. Firmware ESP32 (`ble_gatt_svc`, `esp32_spi_hal`, `esp32_console`, `app_main`)
 - **NimBLE Peripheral:** Tên `LAUNDRY_BLE`, tự quảng bá lại ngay khi ngắt kết nối, spinlock `portMUX_TYPE` bảo vệ trạng thái giữa `nimble_host_task` và `app_master_task`.
-- **VSPI Master Non-blocking:** `spi_device_queue_trans()` + `post_cb` + `spi_device_get_trans_result()`, dùng TX/RX Circular Buffer tĩnh (`128 B`) + mảng `DMA_ATTR` (`48 B`), `CS = GPIO5` giữ trễ `60 us`, `SLAVE_RDY = GPIO27` Pull-Down + EXTI cạnh lên.
+- **VSPI Master Non-blocking:** `spi_device_queue_trans()` + `post_cb` + `spi_device_get_trans_result()`, dùng TX/RX Circular Buffer tĩnh (`128 B`) + mảng `DMA_ATTR` (`48 B`), `CS = GPIO5` giữ trễ `60 us`, `SLAVE_RDY = GPIO17` Pull-Down + EXTI cạnh lên.
 - **Single-Owner Task:** Chỉ `app_master_task` (cấp phát tĩnh, stack `4096 B`, prio `6`, TWDT `5s`) sở hữu `master_session` & SPI Driver.
 
 ---

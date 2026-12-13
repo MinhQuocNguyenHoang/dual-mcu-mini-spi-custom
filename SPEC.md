@@ -77,7 +77,7 @@ sequenceDiagram
     STM->>HW: M1 IDLE -> BOOKED (RGB1 = YELLOW, OLED M1 = Lock + 30s)
     STM->>PC: [Console 2] [SPI_RX] SEQ=k CMD=BOOK M1 -> BOOKED (30s) -> TX_ACK
     STM->>STM: Preload 0xA5 into SPI1->DR, enable TXEIE
-    STM->>ESP: Pull SLAVE_RDY HIGH (PB0 -> GPIO27 EXTI Rising)
+    STM->>ESP: Pull SLAVE_RDY HIGH (PB0 -> GPIO17 EXTI Rising)
 
     rect rgb(235, 255, 240)
         Note over ESP,STM: Pha 2: SPI Read Phase (FIXED_READ_LEN = 16 bytes, MOSI[0] = 0xFF)
@@ -167,7 +167,7 @@ flowchart LR
         E23["GPIO23 (VSPI MOSI)"]
         E19["GPIO19 (VSPI MISO)"]
         E05["GPIO5 (Manual CS)"]
-        E27["GPIO27 (SLAVE_RDY IN)"]
+        E17["GPIO17 (SLAVE_RDY IN)"]
         E5V["VIN / 5V (từ USB)"]
         EGND["GND"]
     end
@@ -194,7 +194,7 @@ flowchart LR
     E23 --> PA7
     PA6 --> E19
     E05 --> PA4
-    PB0 --> E27
+    PB0 --> E17
     E5V -->|"Nguồn 5V chung"| S5V
     EGND --- SGND
 
@@ -215,7 +215,7 @@ flowchart LR
 | **SPI MOSI** | `GPIO23` (VSPI) | `PA7` (`SPI1_MOSI`) | Master → Slave |
 | **SPI MISO** | `GPIO19` (VSPI) | `PA6` (`SPI1_MISO`) | Slave → Master |
 | **SPI CS** | `GPIO5` (Output) | `PA4` (`SPI1_NSS` + `EXTI4`) | Active-Low, kéo LOW trễ `60 µs` trước xung SCK đầu |
-| **SLAVE_RDY** | `GPIO27` (Input Pull-Down + EXTI Rising) | `PB0` (Output Push-Pull) | Slave → Master, Active-High, khởi tạo `LOW` |
+| **SLAVE_RDY** | `GPIO17` (Input Pull-Down + EXTI Rising) | `PB0` (Output Push-Pull) | Slave → Master, Active-High, khởi tạo `LOW` |
 | **Nguồn 5V chung** | `VIN` / `5V` | `5V` | Cấp nguồn trực tiếp từ USB ESP32 sang LDO 3.3V của Blue Pill |
 | **Common GND** | `GND` | `GND` | **Bắt buộc nối chung** ESP32, STM32, OLED, USB-TTL, 2 LED RGB |
 | **Washer #1 (RGB 1 + SW1)** | — | `PB12 (R1)`, `PB13 (G1)`, `PB14 (B1)`, **`PA8 (SW1)`** | LED Dương chung (`3.3V`, Active-Low); `SW1` Input Pull-Up nối về `GND` |

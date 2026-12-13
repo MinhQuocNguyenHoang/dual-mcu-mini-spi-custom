@@ -16,7 +16,7 @@ extern "C" {
 #define ESP32_SPI_PIN_MOSI      (23)
 #define ESP32_SPI_PIN_MISO      (19)
 #define ESP32_SPI_PIN_CS        (5)
-#define ESP32_PIN_SLAVE_RDY     (27)
+#define ESP32_PIN_SLAVE_RDY     (17)
 
 #define ESP32_SPI_CLOCK_HZ      (250000)
 #define ESP32_SPI_CS_SETUP_US   (60U)   /* Hold CS low >= 50 us before first SCK edge */

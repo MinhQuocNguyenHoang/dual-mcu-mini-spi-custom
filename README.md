@@ -15,7 +15,7 @@ Dự án đồ án môn *Giao tiếp và thu thập dữ liệu máy tính* (**t
 - **Dev 3 (QA / Test Engineer):** `tests/host/test_core.c`, `tests/hil/hil_test_runner.py`, kịch bản test BLE/Button/SPI Fault-Injection & báo cáo kiểm thử
 
 ## Sơ đồ chân nhanh (Toàn bộ 3.3V, chung GND)
-- **SPI (Mode 0, 250 kHz):** ESP32 `18/23/19/5/27` ↔ STM32 `PA5(SCK) / PA7(MOSI) / PA6(MISO) / PA4(CS) / PB0(SLAVE_RDY)`
+- **SPI (Mode 0, 250 kHz):** ESP32 `18/23/19/5/17` ↔ STM32 `PA5(SCK) / PA7(MOSI) / PA6(MISO) / PA4(CS) / PB0(SLAVE_RDY)`
 - **3 Máy giặt trên STM32 (3 LED RGB + 3 Button Pull-Up về GND):**
   - Máy 1: `PA0(R1)`, `PA1(G1)`, `PA2(B1)`, `PA3(BTN1)`
   - Máy 2: `PB12(R2)`, `PB13(G2)`, `PB14(B2)`, `PB15(BTN2)`

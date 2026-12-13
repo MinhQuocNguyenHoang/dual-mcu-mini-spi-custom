@@ -41,7 +41,7 @@ static bool              s_is_read_phase    = false;
 static size_t            s_active_read_len  = 0U;
 static volatile bool     s_xfer_isr_done    = false;
 
-/* Rising-edge EXTI on SLAVE_RDY (GPIO27): wake app_master_task immediately */
+/* Rising-edge EXTI on SLAVE_RDY (GPIO17): wake app_master_task immediately */
 static void IRAM_ATTR slave_rdy_isr_handler(void *arg)
 {
     BaseType_t woken = pdFALSE;
