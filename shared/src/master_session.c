@@ -8,7 +8,7 @@
 #include "hal_spi_master.h"
 #include "hal_time.h"
 
-#define MASTER_LOG_BUF_SIZE     (160U)
+#define MASTER_LOG_BUF_SIZE     (256U)
 #define MASTER_NOTIFY_BUF_SIZE  (64U)
 #define MASTER_NOISE_PREFIX_LEN (4U)
 
@@ -16,9 +16,143 @@ static const uint8_t s_noise_prefix[MASTER_NOISE_PREFIX_LEN] = {
     0x00U, 0xFFU, 0x12U, 0x34U
 };
 
+static const char *spi_type_str(uint8_t type)
+{
+    switch (type) {
+        case SPI_FRAME_REQ:  return "REQ";
+        case SPI_FRAME_ACK:  return "ACK";
+        case SPI_FRAME_NACK: return "NACK";
+        default:             return "UNK";
+    }
+}
+
+static void format_hex_bytes(char *dst, size_t dst_cap, const uint8_t *buf, size_t len)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    size_t pos = 0U;
+
+    if ((dst == NULL) || (dst_cap == 0U)) {
+        return;
+    }
+
+    for (size_t i = 0U; i < len; i++) {
+        size_t need = (i > 0U) ? 3U : 2U;
+        if ((pos + need + 1U) > dst_cap) {
+            break;
+        }
+        if (i > 0U) {
+            dst[pos++] = ' ';
+        }
+        dst[pos++] = hex[(buf[i] >> 4) & 0x0FU];
+        dst[pos++] = hex[buf[i] & 0x0FU];
+    }
+    dst[pos] = '\0';
+}
+
+static void log_spi_tx_frame(const master_session_t *ctx, uint32_t now_ms)
+{
+    char hex_buf[140];
+    char log_line[MASTER_LOG_BUF_SIZE];
+
+    if (ctx->active_cmd.test_kind == BLE_TEST_BURST) {
+        return;
+    }
+
+    format_hex_bytes(hex_buf, sizeof(hex_buf), ctx->tx_buf, ctx->tx_len);
+
+    size_t foff = (ctx->active_cmd.test_kind == BLE_TEST_NOISE) ? MASTER_NOISE_PREFIX_LEN : 0U;
+    uint8_t ver  = (ctx->tx_len > (foff + 1U)) ? (uint8_t)((ctx->tx_buf[foff + 1U] >> 4) & 0x0FU) : 0U;
+    uint8_t type = (ctx->tx_len > (foff + 1U)) ? (uint8_t)(ctx->tx_buf[foff + 1U] & 0x0FU) : 0U;
+    uint8_t seq  = (ctx->tx_len > (foff + 2U)) ? ctx->tx_buf[foff + 2U] : 0U;
+    uint8_t cmd  = (ctx->tx_len > (foff + 3U)) ? ctx->tx_buf[foff + 3U] : 0U;
+    uint8_t plen = (ctx->tx_len > (foff + 4U)) ? ctx->tx_buf[foff + 4U] : 0U;
+    uint16_t crc = (ctx->tx_len >= 2U)
+                       ? (uint16_t)(((uint16_t)ctx->tx_buf[ctx->tx_len - 2U] << 8) |
+                                    ctx->tx_buf[ctx->tx_len - 1U])
+                       : 0U;
+
+    const char *tag = "";
+    if (ctx->crc_corrupted) {
+        tag = " [BAD_CRC_INJECT]";
+    } else if (ctx->active_cmd.test_kind == BLE_TEST_NOISE) {
+        tag = " [NOISE+FRAME]";
+    } else if (ctx->active_cmd.test_kind == BLE_TEST_VER) {
+        tag = " [BAD_VER]";
+    } else if (ctx->active_cmd.test_kind == BLE_TEST_CMD) {
+        tag = " [BAD_CMD]";
+    } else if (ctx->idemp_second_pass) {
+        tag = " [DUP_SEQ]";
+    }
+
+    snprintf(log_line, sizeof(log_line),
+             "[%lums][SPI_TX] (%uB) %s | VER=%u TYPE=%s SEQ=%u CMD=0x%02X LEN=%u CRC=0x%04X%s",
+             (unsigned long)now_ms,
+             (unsigned)ctx->tx_len,
+             hex_buf,
+             (unsigned)ver,
+             spi_type_str(type),
+             (unsigned)seq,
+             (unsigned)cmd,
+             (unsigned)plen,
+             (unsigned)crc,
+             tag);
+    hal_console_log(log_line);
+}
+
+static void log_spi_rx_frame(const master_session_t *ctx,
+                             uint32_t now_ms,
+                             const uint8_t *raw,
+                             size_t raw_len,
+                             const spi_frame_t *resp,
+                             const char *err_reason)
+{
+    char hex_buf[64];
+    char log_line[MASTER_LOG_BUF_SIZE];
+
+    if (ctx->active_cmd.test_kind == BLE_TEST_BURST) {
+        return;
+    }
+
+    if (err_reason != NULL) {
+        format_hex_bytes(hex_buf, sizeof(hex_buf), raw, raw_len);
+        snprintf(log_line, sizeof(log_line),
+                 "[%lums][SPI_RX][%s] (%uB) %s",
+                 (unsigned long)now_ms,
+                 err_reason,
+                 (unsigned)raw_len,
+                 hex_buf);
+        hal_console_log(log_line);
+        return;
+    }
+
+    size_t frame_len = (size_t)SPI_PROTO_MIN_FRAME_SIZE + (size_t)resp->len;
+    if (frame_len > raw_len) {
+        frame_len = raw_len;
+    }
+    format_hex_bytes(hex_buf, sizeof(hex_buf), raw, frame_len);
+    uint16_t crc = (frame_len >= 2U)
+                       ? (uint16_t)(((uint16_t)raw[frame_len - 2U] << 8) | raw[frame_len - 1U])
+                       : 0U;
+
+    snprintf(log_line, sizeof(log_line),
+             "[%lums][SPI_RX] (%uB/%uB) %s | VER=%u TYPE=%s SEQ=%u CMD=0x%02X LEN=%u CRC=0x%04X (OK)",
+             (unsigned long)now_ms,
+             (unsigned)frame_len,
+             (unsigned)raw_len,
+             hex_buf,
+             (unsigned)resp->ver,
+             spi_type_str(resp->type),
+             (unsigned)resp->seq,
+             (unsigned)resp->cmd,
+             (unsigned)resp->len,
+             (unsigned)crc);
+    hal_console_log(log_line);
+}
+
 /* Assert CS and kick off non-blocking SPI write */
 static bool kick_spi_write(master_session_t *ctx, uint32_t now_ms)
 {
+    log_spi_tx_frame(ctx, now_ms);
     hal_spi_master_cs_low();
     if (hal_spi_master_start_write(ctx->tx_buf, ctx->tx_len) == HAL_SPI_OK) {
         ctx->phase_start_ms = now_ms;
@@ -473,6 +607,15 @@ void master_session_step(master_session_t *ctx)
 
         case MASTER_ST_WAIT_SLAVE_RDY:
             if (hal_spi_master_is_slave_rdy()) {
+                if (ctx->active_cmd.test_kind != BLE_TEST_BURST) {
+                    char rdy_log[128];
+                    snprintf(rdy_log, sizeof(rdy_log),
+                             "[%lums][SLAVE_RDY] HIGH (wait=%lums) -> Phase 2 Read (%uB)",
+                             (unsigned long)now_ms,
+                             (unsigned long)(uint32_t)(now_ms - ctx->phase_start_ms),
+                             (unsigned)SPI_PROTO_FIXED_READ_LEN);
+                    hal_console_log(rdy_log);
+                }
                 hal_spi_master_reset_rx_buf();
                 hal_spi_master_cs_low();
                 if (hal_spi_master_start_read(SPI_PROTO_FIXED_READ_LEN) == HAL_SPI_OK) {
@@ -490,28 +633,36 @@ void master_session_step(master_session_t *ctx)
         case MASTER_ST_WAIT_RX_DONE:
             if (hal_spi_master_poll_done()) {
                 uint8_t b = 0U;
+                uint8_t rx_raw[SPI_PROTO_FIXED_READ_LEN];
+                size_t rx_raw_len = 0U;
                 spi_frame_t resp;
                 spi_parse_result_t res = PROTO_PARSE_IN_PROGRESS;
 
                 hal_spi_master_cs_high();
                 spi_parser_reset(&ctx->parser);
 
+                while ((rx_raw_len < sizeof(rx_raw)) && hal_spi_master_pop_rx_byte(&b)) {
+                    rx_raw[rx_raw_len++] = b;
+                }
+
                 /* First byte in Read phase must be SOF (0xA5); 0xFF/0x00 usually means disconnected MISO */
-                if (!hal_spi_master_pop_rx_byte(&b) || (b != SPI_PROTO_SOF)) {
+                if ((rx_raw_len == 0U) || (rx_raw[0] != SPI_PROTO_SOF)) {
+                    log_spi_rx_frame(ctx, now_ms, rx_raw, rx_raw_len, NULL, "BAD_SOF");
                     handle_retry_or_fail(ctx, now_ms, "BAD_SOF");
                     break;
                 }
 
-                res = spi_parser_feed_byte(&ctx->parser, b, &resp);
-                while ((res == PROTO_PARSE_IN_PROGRESS) && hal_spi_master_pop_rx_byte(&b)) {
-                    res = spi_parser_feed_byte(&ctx->parser, b, &resp);
+                for (size_t i = 0U; (i < rx_raw_len) && (res == PROTO_PARSE_IN_PROGRESS); i++) {
+                    res = spi_parser_feed_byte(&ctx->parser, rx_raw[i], &resp);
                 }
 
                 if ((res == PROTO_PARSE_FRAME_OK) &&
                     ((resp.type == (uint8_t)SPI_FRAME_ACK) || (resp.type == (uint8_t)SPI_FRAME_NACK)) &&
                     (resp.seq == ctx->active_seq)) {
+                    log_spi_rx_frame(ctx, now_ms, rx_raw, rx_raw_len, &resp, NULL);
                     handle_valid_response(ctx, &resp, now_ms);
                 } else {
+                    log_spi_rx_frame(ctx, now_ms, rx_raw, rx_raw_len, NULL, "BAD_FRAME");
                     handle_retry_or_fail(ctx, now_ms, "BAD_FRAME");
                 }
             } else if ((uint32_t)(now_ms - ctx->phase_start_ms) >= MASTER_SPI_XFER_TIMEOUT_MS) {

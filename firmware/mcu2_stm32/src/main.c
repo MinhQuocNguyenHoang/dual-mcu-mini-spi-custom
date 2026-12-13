@@ -9,6 +9,7 @@
 #include "laundry_ctrl.h"
 #include "slave_handler.h"
 #include "bsp_oled.h"
+#include "bsp_uart_log.h"
 /* Đặt = 0 để chạy thực tế với nút nhấn, LED RGB và ESP32-WROOM-32.
  * Đặt = 1 chỉ khi chạy lại bài test loopback SPI2 Master <-> SPI1 Slave. */
 #define ENABLE_SPI2_MASTER_TEST 0
@@ -17,8 +18,156 @@
 #define IO_BTN_DEBOUNCE_TICKS 5   /* 5 x 10 ms = 50 ms on dinh lien tuc */
 #define IO_BTN_LOCKOUT_MS 450     /* Khoa nhan nham 450 ms sau moi lan doi trang thai */
 #define IO_BLINK_TICK_MS 500
+#define SPI_RX_LOG_MAX 48
 laundry_ctrl_t g_laundry_ctx;
 slave_handler_t g_slave_handler;
+
+/* --- Console 2 (USART1 PA9 @ 115200 bps, zero-malloc, zero-printf) --- */
+static void log_u32(uint32_t v)
+{
+    char buf[12];
+    uint8_t n = 0;
+    if (v == 0U)
+    {
+        bsp_uart_log_send_string("0");
+        return;
+    }
+    while (v > 0U)
+    {
+        buf[n++] = (char)('0' + (v % 10U));
+        v /= 10U;
+    }
+    while (n > 0U)
+    {
+        char ch[2];
+        ch[0] = buf[--n];
+        ch[1] = '\0';
+        bsp_uart_log_send_string(ch);
+    }
+}
+
+static void log_hex8(uint8_t b)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    char s[3];
+    s[0] = hex[(b >> 4) & 0x0FU];
+    s[1] = hex[b & 0x0FU];
+    s[2] = '\0';
+    bsp_uart_log_send_string(s);
+}
+
+static void log_hex_buf(const uint8_t *buf, uint8_t len)
+{
+    uint8_t i;
+    for (i = 0; i < len; i++)
+    {
+        if (i > 0U)
+        {
+            bsp_uart_log_send_string(" ");
+        }
+        log_hex8(buf[i]);
+    }
+}
+
+static void log_prefix(uint32_t now_ms, const char *tag)
+{
+    bsp_uart_log_send_string("[");
+    log_u32(now_ms);
+    bsp_uart_log_send_string("ms][");
+    bsp_uart_log_send_string(tag);
+    bsp_uart_log_send_string("] ");
+}
+
+static void log_spi_transaction(uint32_t now_ms,
+                                const uint8_t *rx_raw,
+                                uint8_t rx_len,
+                                uint8_t tx_loaded,
+                                uint8_t prev_ok,
+                                uint8_t prev_err,
+                                uint8_t prev_has_seq)
+{
+    uint8_t sof_off = 0;
+    while ((sof_off < rx_len) && (rx_raw[sof_off] != SPI_PROTO_SOF))
+    {
+        sof_off++;
+    }
+
+    log_prefix(now_ms, "SPI_RX");
+    bsp_uart_log_send_string("(");
+    log_u32(rx_len);
+    bsp_uart_log_send_string("B) ");
+    log_hex_buf(rx_raw, rx_len);
+    if ((sof_off > 0U) && (sof_off < rx_len))
+    {
+        bsp_uart_log_send_string(" | RESYNC skipped=");
+        log_u32(sof_off);
+        bsp_uart_log_send_string("B");
+    }
+    bsp_uart_log_send_string("\r\n");
+
+    if (tx_loaded != 0U)
+    {
+        const uint8_t *resp = slave_handler_resp(&g_slave_handler);
+        uint8_t rtype = (uint8_t)(resp[1] & 0x0FU);
+        uint8_t rseq = resp[2];
+        uint8_t rcmd = resp[3];
+        uint8_t rlen = resp[4];
+        uint8_t flen = (uint8_t)(SPI_PROTO_MIN_FRAME_SIZE + rlen);
+        if (flen > SLAVE_RESP_LEN)
+        {
+            flen = SLAVE_RESP_LEN;
+        }
+
+        if ((g_slave_handler.rx_ok == prev_ok) &&
+            (g_slave_handler.rx_err == prev_err) &&
+            (prev_has_seq != 0U))
+        {
+            log_prefix(now_ms, "IDEMP_CACHE");
+            bsp_uart_log_send_string("DUP SEQ=");
+            log_u32(rseq);
+            bsp_uart_log_send_string(" REPLAY ");
+        }
+        else if (rtype == (uint8_t)SPI_FRAME_NACK)
+        {
+            log_prefix(now_ms, "TX_NACK");
+            bsp_uart_log_send_string("SEQ=");
+            log_u32(rseq);
+            bsp_uart_log_send_string(" CMD=0x");
+            log_hex8(rcmd);
+            bsp_uart_log_send_string(" ERR=");
+            bsp_uart_log_send_string(spi_nack_err_str((spi_nack_err_t)resp[5]));
+            bsp_uart_log_send_string(" -> ");
+        }
+        else
+        {
+            log_prefix(now_ms, "TX_ACK");
+            bsp_uart_log_send_string("SEQ=");
+            log_u32(rseq);
+            bsp_uart_log_send_string(" CMD=");
+            bsp_uart_log_send_string(spi_cmd_str((spi_cmd_t)rcmd));
+            bsp_uart_log_send_string(" -> ");
+        }
+
+        bsp_uart_log_send_string("(");
+        log_u32(flen);
+        bsp_uart_log_send_string("B) ");
+        log_hex_buf(resp, flen);
+        bsp_uart_log_send_string(" | PB0(SLAVE_RDY)=HIGH | OK=");
+        log_u32(g_slave_handler.rx_ok);
+        bsp_uart_log_send_string(" ERR=");
+        log_u32(g_slave_handler.rx_err);
+        bsp_uart_log_send_string("\r\n");
+    }
+    else
+    {
+        log_prefix(now_ms, "SPI_ERR");
+        bsp_uart_log_send_string("INCOMPLETE/BAD_LEN | OK=");
+        log_u32(g_slave_handler.rx_ok);
+        bsp_uart_log_send_string(" ERR=");
+        log_u32(g_slave_handler.rx_err);
+        bsp_uart_log_send_string("\r\n");
+    }
+}
 #if (ENABLE_SPI2_MASTER_TEST == 0)
 static spi_laundry_state_t s_prev_state[LAUNDRY_MACHINE_COUNT];
 static uint32_t s_btn_lockout_start[LAUNDRY_MACHINE_COUNT];
@@ -63,17 +212,33 @@ static void app_io_tick(uint32_t now_ms)
                     if ((raw_pressed != 0) && (s_btn_lockout_active[i] == 0))
                     {
                         uint8_t id = (uint8_t)(i + 1);
-                        if (g_laundry_ctx.machines[i].state == LAUNDRY_ST_IDLE)
+                        spi_laundry_state_t before = g_laundry_ctx.machines[i].state;
+                        if (before == LAUNDRY_ST_IDLE)
                         {
                             (void)laundry_ctrl_book(&g_laundry_ctx, id);
                         }
-                        else if (g_laundry_ctx.machines[i].state == LAUNDRY_ST_BOOKED)
+                        else if (before == LAUNDRY_ST_BOOKED)
                         {
                             (void)laundry_ctrl_start(&g_laundry_ctx, id, 0);
                         }
-                        else if (g_laundry_ctx.machines[i].state == LAUNDRY_ST_DONE)
+                        else if (before == LAUNDRY_ST_DONE)
                         {
                             (void)laundry_ctrl_reset(&g_laundry_ctx, id);
+                        }
+                        if (g_laundry_ctx.machines[i].state != before)
+                        {
+                            log_prefix(now_ms, "BTN");
+                            bsp_uart_log_send_string("SW");
+                            log_u32(id);
+                            bsp_uart_log_send_string(" M");
+                            log_u32(id);
+                            bsp_uart_log_send_string(" ");
+                            bsp_uart_log_send_string(spi_laundry_state_str((uint8_t)before));
+                            bsp_uart_log_send_string(" -> ");
+                            bsp_uart_log_send_string(spi_laundry_state_str((uint8_t)g_laundry_ctx.machines[i].state));
+                            bsp_uart_log_send_string(" (");
+                            log_u32(g_laundry_ctx.machines[i].rem_sec);
+                            bsp_uart_log_send_string("s)\r\n");
                         }
                         s_prev_state[i] = g_laundry_ctx.machines[i].state;
                         s_btn_lockout_start[i] = now_ms;
@@ -122,28 +287,81 @@ static void app_io_tick(uint32_t now_ms)
 static void app_poll_once(void)
 {
     uint8_t rx_byte;
+    uint8_t rx_raw[SPI_RX_LOG_MAX];
+    uint8_t rx_len = 0;
+    uint8_t tx_loaded = 0;
+    uint8_t i;
+    spi_laundry_state_t before_tick[LAUNDRY_MACHINE_COUNT];
     uint32_t now_ms;
+
+    now_ms = hal_time_get_ms();
+
     /* Chi xu ly khung REQ sau khi Master da nha CS len HIGH (tranh race condition dap tat SLAVE_RDY) */
     if (bsp_spi_slave_frame_done() != 0)
     {
+        uint8_t prev_ok = g_slave_handler.rx_ok;
+        uint8_t prev_err = g_slave_handler.rx_err;
+        uint8_t prev_has_seq = g_slave_handler.has_last_seq;
+
         while (bsp_spi_slave_rx_pop(&rx_byte) != 0)
         {
+            if (rx_len < SPI_RX_LOG_MAX)
+            {
+                rx_raw[rx_len++] = rx_byte;
+            }
             if (slave_handler_feed(&g_slave_handler, rx_byte) != 0)
             {
+                /* Nap TX va keo SLAVE_RDY HIGH ngay lap tuc truoc khi in UART */
                 bsp_spi_slave_tx_load(slave_handler_resp(&g_slave_handler), SLAVE_RESP_LEN);
+                tx_loaded = 1;
             }
         }
         slave_handler_abort(&g_slave_handler);
+
+        if (rx_len > 0U)
+        {
+            log_spi_transaction(now_ms, rx_raw, rx_len, tx_loaded, prev_ok, prev_err, prev_has_seq);
+        }
+        else
+        {
+            log_prefix(now_ms, "SLAVE_RDY");
+            bsp_uart_log_send_string("Phase 2 Read done (EXTI4 CS_RISE) -> PB0=LOW\r\n");
+        }
     }
-    now_ms = hal_time_get_ms();
+
+    for (i = 0; i < LAUNDRY_MACHINE_COUNT; i++)
+    {
+        before_tick[i] = g_laundry_ctx.machines[i].state;
+    }
     laundry_ctrl_tick(&g_laundry_ctx, now_ms);
+    for (i = 0; i < LAUNDRY_MACHINE_COUNT; i++)
+    {
+        if (g_laundry_ctx.machines[i].state != before_tick[i])
+        {
+            if ((before_tick[i] == LAUNDRY_ST_BOOKED) &&
+                (g_laundry_ctx.machines[i].state == LAUNDRY_ST_IDLE))
+            {
+                log_prefix(now_ms, "TIMEOUT");
+                bsp_uart_log_send_string("M");
+                log_u32((uint32_t)(i + 1U));
+                bsp_uart_log_send_string(" BOOK EXPIRED -> IDLE\r\n");
+            }
+            else if ((before_tick[i] == LAUNDRY_ST_WASHING) &&
+                     (g_laundry_ctx.machines[i].state == LAUNDRY_ST_DONE))
+            {
+                log_prefix(now_ms, "DONE");
+                bsp_uart_log_send_string("M");
+                log_u32((uint32_t)(i + 1U));
+                bsp_uart_log_send_string(" WASHING FINISHED -> DONE\r\n");
+            }
+        }
+    }
 #if (ENABLE_SPI2_MASTER_TEST == 0)
     app_io_tick(now_ms);
     if ((g_laundry_ctx.oled_dirty != 0) ||
         ((uint32_t)(now_ms - g_laundry_ctx.last_oled_ms) >= 250))
     {
         hal_oled_view_t view;
-        uint8_t i;
         g_laundry_ctx.last_oled_ms = now_ms;
         g_laundry_ctx.oled_dirty = 0;
         for (i = 0; i < LAUNDRY_MACHINE_COUNT; i++)
@@ -161,6 +379,7 @@ int main(void)
 {
     bsp_clock_init();
     bsp_systick_init();
+    bsp_uart_log_init();
 #if (ENABLE_SPI2_MASTER_TEST == 0)
     bsp_laundry_io_init();
     bsp_oled_init();
@@ -168,6 +387,7 @@ int main(void)
     laundry_ctrl_init(&g_laundry_ctx, hal_time_get_ms());
     slave_handler_init(&g_slave_handler, &g_laundry_ctx);
     bsp_spi_slave_init();
+    bsp_uart_log_send_string("[0ms][STM32] Boot OK | Dual-MCU Smart Laundry V3.1 (2 Washers, SPI1 Slave Mode0 250kHz)\r\n");
     while (1)
     {
         app_poll_once();
