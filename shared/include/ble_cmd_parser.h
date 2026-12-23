@@ -18,9 +18,15 @@ extern "C" {
 #define BLE_WASH_DUR_MIN_SEC    (5U)
 #define BLE_WASH_DUR_MAX_SEC    (240U)
 #define BLE_EXTEND_STEP_SEC     (10U)
-#define BLE_BURST_DEFAULT_CNT   (20U)
-#define BLE_BURST_MIN_CNT       (1U)
-#define BLE_BURST_MAX_CNT       (50U)
+#define BLE_BURST_DEFAULT_CNT      (20U)
+#define BLE_BURST_MIN_CNT          (1U)
+#define BLE_BURST_MAX_CNT          (50U)
+#define BLE_FLOOD_DEFAULT_CNT      (25U)
+#define BLE_FLOOD_MIN_CNT          (1U)
+#define BLE_FLOOD_MAX_CNT          (50U)
+#define BLE_FLOOD_PAYLOAD_LEN      (24U) /* 5B hdr + 24B payload + 2B CRC = 31B/frame (25x31=775B >> 128B rx_rb) */
+#define BLE_MODE_DELAY_MAX_MS      (200U)
+#define BLE_MODE_NORDY_DEFAULT_MS  (0U)
 
 typedef enum {
     BLE_PARSE_OK = 0,
@@ -39,7 +45,8 @@ typedef enum {
     BLE_TEST_NOISE,
     BLE_TEST_VER,
     BLE_TEST_CMD,
-    BLE_TEST_BURST
+    BLE_TEST_BURST,
+    BLE_TEST_FLOOD
 } ble_test_kind_t;
 
 typedef struct {

@@ -31,8 +31,11 @@ void laundry_ctrl_init(laundry_ctrl_t *ctx, uint32_t now_ms)
     ctx->last_btn_ms   = now_ms;
     ctx->last_blink_ms = now_ms;
     ctx->last_oled_ms  = now_ms;
-    ctx->blink_on      = 0;
-    ctx->oled_dirty    = 1;
+    ctx->blink_on          = 0;
+    ctx->oled_dirty        = 1;
+    ctx->spi_use_rdy       = 1;
+    ctx->spi_busy_delay_ms = 0;
+    ctx->rx_overflow_cnt   = 0;
 }
 
 void laundry_ctrl_tick(laundry_ctrl_t *ctx, uint32_t now_ms)
@@ -231,5 +234,22 @@ spi_nack_err_t laundry_ctrl_reset(laundry_ctrl_t *ctx, uint8_t machine_id)
     m->state        = LAUNDRY_ST_IDLE;
     m->rem_sec      = 0;
     ctx->oled_dirty = 1;
+    return SPI_NACK_NONE;
+}
+
+spi_nack_err_t laundry_ctrl_set_mode(laundry_ctrl_t *ctx, uint8_t use_rdy, uint8_t busy_delay_ms)
+{
+    if (ctx == NULL)
+    {
+        return SPI_NACK_EXEC_FAILED;
+    }
+    if ((use_rdy > 1U) || (busy_delay_ms > LAUNDRY_MAX_BUSY_DELAY_MS))
+    {
+        return SPI_NACK_OUT_OF_RANGE;
+    }
+
+    ctx->spi_use_rdy       = use_rdy;
+    ctx->spi_busy_delay_ms = busy_delay_ms;
+    ctx->oled_dirty        = 1;
     return SPI_NACK_NONE;
 }

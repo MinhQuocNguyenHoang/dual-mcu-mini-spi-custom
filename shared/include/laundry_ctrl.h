@@ -15,6 +15,7 @@ extern "C" {
 #define LAUNDRY_MIN_WASH_SEC       (5)
 #define LAUNDRY_MAX_WASH_SEC       (240)
 #define LAUNDRY_EXTEND_STEP_SEC    (10)
+#define LAUNDRY_MAX_BUSY_DELAY_MS  (200U)
 
 typedef struct {
     spi_laundry_state_t state;
@@ -33,6 +34,9 @@ typedef struct {
     uint32_t          last_oled_ms;
     uint8_t           blink_on;
     uint8_t           oled_dirty;
+    uint8_t           spi_use_rdy;
+    uint8_t           spi_busy_delay_ms;
+    uint32_t          rx_overflow_cnt;
 } laundry_ctrl_t;
 
 void           laundry_ctrl_init(laundry_ctrl_t *ctx, uint32_t now_ms);
@@ -42,6 +46,7 @@ spi_nack_err_t laundry_ctrl_cancel(laundry_ctrl_t *ctx, uint8_t machine_id);
 spi_nack_err_t laundry_ctrl_start(laundry_ctrl_t *ctx, uint8_t machine_id, uint8_t dur_sec);
 spi_nack_err_t laundry_ctrl_extend(laundry_ctrl_t *ctx, uint8_t machine_id, uint8_t add_sec);
 spi_nack_err_t laundry_ctrl_reset(laundry_ctrl_t *ctx, uint8_t machine_id);
+spi_nack_err_t laundry_ctrl_set_mode(laundry_ctrl_t *ctx, uint8_t use_rdy, uint8_t busy_delay_ms);
 
 #ifdef __cplusplus
 }

@@ -1,9 +1,10 @@
-# Dual-MCU Smart Shared Laundry Manager — BLE-to-SPI System (V3.0)
+# Dual-MCU Smart Shared Laundry Manager — BLE-to-SPI System (V3.1 — Nhóm 9)
 
-Dự án đồ án môn *Giao tiếp và thu thập dữ liệu máy tính* (**thời lượng 2 tuần**, mục tiêu **9–10/10 + Bonus**) — Hệ thống **quản lý 3 máy giặt dùng chung tại KTX/chung cư** theo kiến trúc Dual-MCU (**ESP32-WROOM-32** + **STM32F103C8T6 Bare-metal**) giao tiếp qua **Custom Interrupt-Driven SPI Protocol + Circular Buffer**. Người dùng dùng điện thoại (**Simplicity Connect**) kết nối BLE (`LAUNDRY_BLE`) để xem trạng thái, đặt trước (`BOOK`), hủy đặt (`CANCEL`), bắt đầu/gia hạn (`START`/`EXT`) hoặc xác nhận lấy đồ (`RESET`) cho 3 máy giặt được mô phỏng bằng **3 LED RGB + 3 nút nhấn vật lý + Timer** (và tùy chọn **OLED SSD1306**), kèm **6 lệnh Fault Injection** chứng minh trực tiếp trên **2 cửa sổ Console của cả 2 MCU**.
+Dự án đồ án môn *Giao tiếp và thu thập dữ liệu máy tính* (**thời lượng 2 tuần**, mục tiêu **9–10/10 + Bonus**) — Hệ thống **quản lý 2 máy giặt dùng chung tại KTX/chung cư (`M1`, `M2`)** theo kiến trúc Dual-MCU (**ESP32-WROOM-32D** + **STM32F103C8T6 Bare-metal**) giao tiếp qua **Custom Interrupt-Driven SPI Protocol (2 pha + `SLAVE_RDY`) + Circular Buffer**. Người dùng dùng **Web BLE (`./run_app.sh`) / Android BLE / Simplicity Connect** kết nối `LAUNDRY_BLE` để xem trạng thái, đặt trước (`BOOK`), hủy đặt (`CANCEL`), bắt đầu/gia hạn (`START`/`EXT`) hoặc xác nhận lấy đồ (`RESET`) đồng bộ 2 chiều với **2 LED RGB (Common Anode) + 2 nút nhấn vật lý (`SW1=PA8`, `SW2=PB15`) + màn hình OLED SSD1306 (128×64, I2C)**, kèm **6 lệnh Fault Injection (`TEST CRC/IDEMP/NOISE/VER/CMD/BURST`)**, **chuyển nóng `MODE RDY/NORDY`**, và **`TEST FLOOD 775B`** chứng minh vai trò `SLAVE_RDY` trực tiếp trên **Dual Serial Console**.
 
 ## Tài liệu chính
-- [SPEC.md](SPEC.md) — Đặc tả chuẩn V3.0 (sơ đồ Mermaid kiến trúc + FSM 3 máy giặt, sơ đồ chân Blue Pill, BOM linh kiện, bảng lệnh BLE/SPI, 6 lệnh `TEST`)
+- [SPEC.md](SPEC.md) — Đặc tả chuẩn V3.1 (sơ đồ Mermaid kiến trúc + FSM 2 máy giặt, sơ đồ chân, BOM linh kiện, bảng lệnh BLE/SPI, `MODE RDY/NORDY`, `TEST FLOOD`)
+- [tests/README.md](tests/README.md) — Hướng dẫn chạy bộ kiểm thử Host C99, Golden-Model Python và HIL 2 MCU
 - [docs/dev1-esp32-work-guide.md](docs/dev1-esp32-work-guide.md) — Chi tiết công việc, kết quả & flowchart của **Dev 1 (MCU1 — ESP32)**
 - [docs/dev2-stm32-work-guide.md](docs/dev2-stm32-work-guide.md) — Chi tiết công việc, kết quả & flowchart của **Dev 2 (MCU2 — STM32 Bare-metal)**
 - [docs/dev3-qa-test-work-guide.md](docs/dev3-qa-test-work-guide.md) — Chi tiết công việc, kết quả & flowchart của **Dev 3 (QA / Test Engineer)**
@@ -16,12 +17,11 @@ Dự án đồ án môn *Giao tiếp và thu thập dữ liệu máy tính* (**t
 
 ## Sơ đồ chân nhanh (Toàn bộ 3.3V, chung GND)
 - **SPI (Mode 0, 250 kHz):** ESP32 `18/23/19/5/17` ↔ STM32 `PA5(SCK) / PA7(MOSI) / PA6(MISO) / PA4(CS) / PB0(SLAVE_RDY)`
-- **3 Máy giặt trên STM32 (3 LED RGB + 3 Button Pull-Up về GND):**
-  - Máy 1: `PA0(R1)`, `PA1(G1)`, `PA2(B1)`, `PA3(BTN1)`
-  - Máy 2: `PB12(R2)`, `PB13(G2)`, `PB14(B2)`, `PB15(BTN2)`
-  - Máy 3: `PB1(R3)`, `PB10(G3)`, `PB11(B3)`, `PB8(BTN3)`
-- **Optional OLED SSD1306 (STM32):** `PB6 (SCL)`, `PB7 (SDA)` (`0x3C`)
-- **Dual Console (115200 bps):** ESP32 qua USB-UART0 | STM32 qua `PA9 (USART1_TX)` → USB-TTL
+- **2 Máy giặt trên STM32 (2 LED RGB Dương chung + 2 Button Pull-Up về GND):**
+  - Máy 1 (`M1`): `PB12(R1)`, `PB13(G1)`, `PB14(B1)`, `PA8(SW1)`
+  - Máy 2 (`M2`): `PB5(R2)`, `PB8(G2)`, `PB9(B2)`, `PB15(SW2)`
+- **OLED SSD1306 (STM32):** `PB6 (SCL)`, `PB7 (SDA)` (`0x3C`) | **Heartbeat LED:** `PB2`
+- **Dual Console (115200 bps):** ESP32 qua USB-UART0 | STM32 qua `PA9 (USART1_TX)` → USB-TTL `RXD` (chung `GND`, bỏ `VCC`)
 
 ## Build & Nạp nhanh bằng script (`./build.sh`)
 
@@ -62,19 +62,18 @@ ESP_PORT=/dev/ttyUSB0 ./build.sh esp fm
 
 Xem đầy đủ tùy chọn bằng `./build.sh help`.
 
-## App Web BLE (iPhone / Android / Laptop — `app/web_ble/index.html`)
-Bản giao diện web 1 file duy nhất ([app/web_ble/index.html](app/web_ble/index.html)) dùng Web Bluetooth API, hỗ trợ đầy đủ **đồng bộ 2 chiều (nút bấm STM32 ↔ App)**, điều khiển 2 máy giặt `M1`/`M2`, 6 nút Fault Injection, 4 nút test lỗi, **Test Suite tự động 12 bước** và xuất file log `.txt`:
+## App Web BLE + Live SPI Inspector (`./run_app.sh` — `app/web_ble/`)
+Ứng dụng Web BLE ([app/web_ble/index.html](app/web_ble/index.html)) kèm local POSIX serial bridge ([app/web_ble/server.py](app/web_ble/server.py)) chạy bằng **1 lệnh duy nhất**:
+```bash
+./run_app.sh          # Mở cửa sổ App ở http://localhost:8080 (Ctrl+C tự tắt server & đóng App)
+```
+Hỗ trợ đầy đủ:
+- **2 máy giặt mô phỏng OLED & đồng bộ 2 chiều** (App ↔ Nút bấm `SW1/SW2` & Timer STM32).
+- **Chọn 2 Mode hoạt động riêng biệt ngay trên đầu:** `MODE 1: CÓ SLAVE_RDY` vs `MODE 2: KHÔNG SLAVE_RDY (Fixed-Delay 20ms)`.
+- **Thực nghiệm đối chứng Full (6 kịch bản):** Ma trận `2×2` (`TEST BURST 10` khi rảnh `0ms` / bận `80ms`) + `TEST FLOOD 25` (`775B >> 128B rx_rb`) chứng minh tốc độ, chống đọc sớm & chống ghi đè tràn buffer.
+- **Live SPI Frame Inspector & Dual Serial Console (115200 bps):** Tự động mở UART khi chạy Test, phân tách log rõ từng bài test, tự kiểm chứng `CRC-16`, và tự đóng UART khóa nguyên kết quả khi xong.
 
-- **Trên iPhone (iOS):**
-  1. Push code lên GitHub và bật **Settings → Pages → Source: GitHub Actions** (1 lần duy nhất).
-  2. Tải app miễn phí **Bluefy – Web BLE Browser** trên App Store.
-  3. Mở link `https://minhquocnguyenhoang.github.io/dual-mcu-mini-spi-custom/` trong **Bluefy** → bấm **Kết nối LAUNDRY_BLE**.
-- **Trên Laptop / Android (Chrome/Edge):**
-  - Mở link GitHub Pages trên, hoặc chạy local ngay bằng:
-    ```bash
-    python3 -m http.server 8080 -d app/web_ble
-    # Sau đó mở Chrome truy cập: http://localhost:8080
-    ```
+- **Trên iPhone (iOS):** Tải **Bluefy – Web BLE Browser** và mở `https://minhquocnguyenhoang.github.io/dual-mcu-mini-spi-custom/`.
 
 ## App Android BLE (`app/android_ble/`)
 Dự án có kèm ứng dụng Android gốc ([app/android_ble/](app/android_ble/)) kết nối trực tiếp tới `LAUNDRY_BLE` với đầy đủ:
@@ -88,13 +87,8 @@ Dự án có kèm ứng dụng Android gốc ([app/android_ble/](app/android_ble
 
 ## Lệnh Build & Test thủ công
 ```bash
-# 1. Host Self-Test (C99 thuần, 0 thư viện ngoài — do Dev 3 triển khai trong tests/)
-gcc -std=c99 -Wall -Wextra -Werror \
-    -Ishared/include -Ihal/common -Ihal/mcu1 -Ihal/mcu2 \
-    tests/host/test_core.c \
-    shared/src/ring_buffer.c shared/src/spi_proto.c shared/src/ble_cmd_parser.c \
-    shared/src/master_session.c shared/src/slave_handler.c shared/src/laundry_ctrl.c \
-    -o build/test_core && ./build/test_core
+# 1. Chạy toàn bộ bộ Host C99 + Python Golden-Model Tests (1 lệnh duy nhất)
+./tests/scripts/run_all_tests.sh
 
 # 2. MCU1 (ESP32 — ESP-IDF v5.x)
 idf.py -C firmware/mcu1_esp32 set-target esp32

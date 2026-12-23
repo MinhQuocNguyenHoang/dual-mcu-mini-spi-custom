@@ -11,6 +11,7 @@ uint8_t bsp_spi_slave_rx_pop(uint8_t *byte); /*lấy 1 byte từ RX ring buffer,
 uint8_t bsp_spi_slave_frame_done(void); /*trả 1 nếu vừa hết 1 giao dịch (CS lên cao), tự xóa cờ*/
 void bsp_spi_slave_tx_load(const uint8_t *data, uint8_t len); /*nạp khung phản hồi, đệm 0xFF cho đủ 16 byte, rồi kéo SLAVE_RDY lên HIGH*/
 uint32_t bsp_spi_slave_rx_overflow(void); /*số byte bị drop vì RX buffer đầy*/
+void bsp_spi_slave_rx_overflow_reset(void); /*xóa bộ đếm tràn RX khi bắt đầu bài test mới*/
 #ifdef __cplusplus
 }
 #endif

@@ -13,6 +13,8 @@ typedef struct {
     uint8_t rem_sec[2];
     uint8_t rx_ok_cnt;
     uint8_t rx_err_cnt;
+    uint8_t spi_use_rdy;
+    uint8_t spi_busy_delay_ms;
 } hal_oled_view_t;
 
 void hal_oled_show_splash(void);

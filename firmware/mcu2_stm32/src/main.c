@@ -156,7 +156,9 @@ static void log_spi_transaction(uint32_t now_ms,
         log_u32(g_slave_handler.rx_ok);
         bsp_uart_log_send_string(" ERR=");
         log_u32(g_slave_handler.rx_err);
-        bsp_uart_log_send_string("\r\n");
+        bsp_uart_log_send_string(" OVF=");
+        log_u32(bsp_spi_slave_rx_overflow());
+        bsp_uart_log_send_string("B\r\n");
     }
     else
     {
@@ -165,7 +167,9 @@ static void log_spi_transaction(uint32_t now_ms,
         log_u32(g_slave_handler.rx_ok);
         bsp_uart_log_send_string(" ERR=");
         log_u32(g_slave_handler.rx_err);
-        bsp_uart_log_send_string("\r\n");
+        bsp_uart_log_send_string(" OVF=");
+        log_u32(bsp_spi_slave_rx_overflow());
+        bsp_uart_log_send_string("B\r\n");
     }
 }
 #if (ENABLE_SPI2_MASTER_TEST == 0)
@@ -302,6 +306,9 @@ static void app_poll_once(void)
         uint8_t prev_ok = g_slave_handler.rx_ok;
         uint8_t prev_err = g_slave_handler.rx_err;
         uint8_t prev_has_seq = g_slave_handler.has_last_seq;
+        uint8_t delayed_once = 0;
+
+        g_laundry_ctx.rx_overflow_cnt = bsp_spi_slave_rx_overflow();
 
         while (bsp_spi_slave_rx_pop(&rx_byte) != 0)
         {
@@ -311,8 +318,26 @@ static void app_poll_once(void)
             }
             if (slave_handler_feed(&g_slave_handler, rx_byte) != 0)
             {
+                const uint8_t *resp = slave_handler_resp(&g_slave_handler);
+                uint8_t rcmd = resp[3];
+
+                if (rcmd == (uint8_t)CMD_SET_MODE)
+                {
+                    bsp_spi_slave_rx_overflow_reset();
+                    g_laundry_ctx.rx_overflow_cnt = 0;
+                }
+
+                /* Mo phong STM32 ban xu ly/ve OLED (tru CMD_SET_MODE de chuyen mode luon sach) */
+                if ((delayed_once == 0U) &&
+                    (rcmd != (uint8_t)CMD_SET_MODE) &&
+                    (g_laundry_ctx.spi_busy_delay_ms > 0U))
+                {
+                    bsp_delay_ms((uint32_t)g_laundry_ctx.spi_busy_delay_ms);
+                    delayed_once = 1U;
+                }
+
                 /* Nap TX va keo SLAVE_RDY HIGH ngay lap tuc truoc khi in UART */
-                bsp_spi_slave_tx_load(slave_handler_resp(&g_slave_handler), SLAVE_RESP_LEN);
+                bsp_spi_slave_tx_load(resp, SLAVE_RESP_LEN);
                 tx_loaded = 1;
             }
         }
@@ -371,6 +396,8 @@ static void app_poll_once(void)
         }
         view.rx_ok_cnt = g_slave_handler.rx_ok;
         view.rx_err_cnt = g_slave_handler.rx_err;
+        view.spi_use_rdy = g_laundry_ctx.spi_use_rdy;
+        view.spi_busy_delay_ms = g_laundry_ctx.spi_busy_delay_ms;
         hal_oled_render_laundry(&view);
     }
 #endif

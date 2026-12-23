@@ -141,7 +141,46 @@ static ble_parse_status_t parse_ext_arg(const char *arg, ble_parsed_cmd_t *out_c
     return BLE_PARSE_OK;
 }
 
-/* Handle "TEST CRC|IDEMP [1..3]|NOISE|VER|CMD|BURST [1..50]" */
+/* Handle "MODE RDY [0..200]" or "MODE NORDY [0..200]" */
+static ble_parse_status_t parse_mode_arg(const char *arg, ble_parsed_cmd_t *out_cmd)
+{
+    uint8_t use_rdy = 1U;
+    uint32_t delay_ms = 0U;
+    const char *p = NULL;
+
+    arg = skip_ws(arg);
+
+    if ((strncmp(arg, "RDY", 3U) == 0) && ((arg[3] == '\0') || is_ws(arg[3]))) {
+        use_rdy  = 1U;
+        delay_ms = 0U;
+        p        = &arg[3];
+    } else if ((strncmp(arg, "NORDY", 5U) == 0) && ((arg[5] == '\0') || is_ws(arg[5]))) {
+        use_rdy  = 0U;
+        delay_ms = BLE_MODE_NORDY_DEFAULT_MS;
+        p        = &arg[5];
+    } else {
+        return BLE_PARSE_ERR_SYNTAX;
+    }
+
+    p = skip_ws(p);
+    if (*p != '\0') {
+        ble_parse_status_t st = parse_uint_token(&p, 0U, BLE_MODE_DELAY_MAX_MS, &delay_ms);
+        if (st != BLE_PARSE_OK) {
+            return st;
+        }
+        if (*skip_ws(p) != '\0') {
+            return BLE_PARSE_ERR_SYNTAX;
+        }
+    }
+
+    out_cmd->cmd         = CMD_SET_MODE;
+    out_cmd->payload_len = 2U;
+    out_cmd->payload[0]  = use_rdy;
+    out_cmd->payload[1]  = (uint8_t)delay_ms;
+    return BLE_PARSE_OK;
+}
+
+/* Handle "TEST CRC|IDEMP [1..2]|NOISE|VER|CMD|BURST [1..50]" */
 static ble_parse_status_t parse_test_arg(const char *arg, ble_parsed_cmd_t *out_cmd)
 {
     arg = skip_ws(arg);
@@ -207,6 +246,27 @@ static ble_parse_status_t parse_test_arg(const char *arg, ble_parsed_cmd_t *out_
         }
         out_cmd->cmd        = CMD_PING;
         out_cmd->test_kind  = BLE_TEST_BURST;
+        out_cmd->test_param = (uint8_t)cnt;
+        return BLE_PARSE_OK;
+    }
+    if (strcmp(arg, "FLOOD") == 0) {
+        out_cmd->cmd        = CMD_ECHO;
+        out_cmd->test_kind  = BLE_TEST_FLOOD;
+        out_cmd->test_param = BLE_FLOOD_DEFAULT_CNT;
+        return BLE_PARSE_OK;
+    }
+    if ((strncmp(arg, "FLOOD", 5U) == 0) && is_ws(arg[5])) {
+        const char *p = &arg[6];
+        uint32_t cnt = 0U;
+        ble_parse_status_t st = parse_uint_token(&p, BLE_FLOOD_MIN_CNT, BLE_FLOOD_MAX_CNT, &cnt);
+        if (st != BLE_PARSE_OK) {
+            return st;
+        }
+        if (*skip_ws(p) != '\0') {
+            return BLE_PARSE_ERR_SYNTAX;
+        }
+        out_cmd->cmd        = CMD_ECHO;
+        out_cmd->test_kind  = BLE_TEST_FLOOD;
         out_cmd->test_param = (uint8_t)cnt;
         return BLE_PARSE_OK;
     }
@@ -293,6 +353,9 @@ ble_parse_status_t ble_cmd_parse(const uint8_t *data, size_t len, ble_parsed_cmd
     }
     if ((slen >= 5U) && (strncmp(s, "TEST", 4U) == 0) && is_ws(s[4])) {
         return parse_test_arg(&s[5], out_cmd);
+    }
+    if ((slen >= 5U) && (strncmp(s, "MODE", 4U) == 0) && is_ws(s[4])) {
+        return parse_mode_arg(&s[5], out_cmd);
     }
 
     return BLE_PARSE_ERR_SYNTAX;

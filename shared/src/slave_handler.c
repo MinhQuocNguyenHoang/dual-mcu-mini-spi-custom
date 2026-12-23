@@ -186,6 +186,40 @@ static void execute(slave_handler_t *h, uint8_t seq, uint8_t cmd, uint8_t len, c
         reply_machine(h, seq, cmd, id, laundry_ctrl_extend(h->laundry, id, p[1]));
         return;
 
+    case CMD_SET_MODE:
+        if (len != 2U)
+        {
+            nack(h, seq, cmd, SPI_NACK_INVALID_LEN);
+            return;
+        }
+        if ((p[0] > 1U) || (p[1] > LAUNDRY_MAX_BUSY_DELAY_MS))
+        {
+            nack(h, seq, cmd, SPI_NACK_OUT_OF_RANGE);
+            return;
+        }
+        if (laundry_ctrl_set_mode(h->laundry, p[0], p[1]) != SPI_NACK_NONE)
+        {
+            nack(h, seq, cmd, SPI_NACK_EXEC_FAILED);
+            return;
+        }
+        out[0] = h->laundry->spi_use_rdy;
+        out[1] = h->laundry->spi_busy_delay_ms;
+        build_resp(h, (uint8_t)SPI_FRAME_ACK, seq, cmd, out, 2U);
+        return;
+
+    case CMD_ECHO:
+        if ((len == 0U) || (len > SPI_PROTO_MAX_PAYLOAD))
+        {
+            nack(h, seq, cmd, SPI_NACK_INVALID_LEN);
+            return;
+        }
+        out[0] = len;
+        out[1] = (h->laundry->rx_overflow_cnt > 255U)
+                     ? 255U
+                     : (uint8_t)h->laundry->rx_overflow_cnt;
+        build_resp(h, (uint8_t)SPI_FRAME_ACK, seq, cmd, out, 2U);
+        return;
+
     default:
         nack(h, seq, cmd, SPI_NACK_UNKNOWN_CMD);
         return;

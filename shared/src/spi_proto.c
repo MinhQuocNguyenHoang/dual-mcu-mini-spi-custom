@@ -187,6 +187,8 @@ const char *spi_cmd_str(spi_cmd_t cmd)
         case CMD_START:    return "START";
         case CMD_EXTEND:   return "EXT";
         case CMD_RESET:    return "RESET";
+        case CMD_SET_MODE: return "MODE";
+        case CMD_ECHO:     return "ECHO";
         default:           return "UNKNOWN_CMD";
     }
 }

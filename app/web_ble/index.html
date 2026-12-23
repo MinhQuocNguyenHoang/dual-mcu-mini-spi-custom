@@ -3,78 +3,203 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Laundry BLE Manager — Dual-MCU V3.1</title>
+  <title>NHÓM 9 — Dual-MCU Smart Shared Laundry Manager</title>
   <style>
     :root {
-      --bg: #f3f6fb;
+      --bg: #eef2f9;
       --card: #ffffff;
-      --border: #dde4ef;
-      --text: #111827;
-      --muted: #5b677c;
+      --card-dark: #0b1220;
+      --border: #d8e1ef;
+      --text: #0f172a;
+      --muted: #52607a;
       --blue: #1d63ed;
-      --red: #d93025;
-      --green: #15803d;
+      --blue-dark: #1545a8;
+      --red: #dc2626;
+      --green: #16a34a;
+      --amber: #d97706;
       --purple: #7c3aed;
-      --gray: #4b5563;
-      --idle-bg: #e6f4ea;
-      --idle-fg: #137333;
-      --booked-bg: #fce8e6;
-      --booked-fg: #c5221f;
-      --wash-bg: #e8f0fe;
-      --wash-fg: #1967d2;
-      --done-bg: #f3e8fd;
-      --done-fg: #7627bb;
+      --gray: #475569;
+
+      --st-idle: #22c55e;
+      --st-idle-bg: #dcfce7;
+      --st-idle-fg: #15803d;
+
+      --st-booked: #ef4444;
+      --st-booked-bg: #fee2e2;
+      --st-booked-fg: #b91c1c;
+
+      --st-wash: #3b82f6;
+      --st-wash-bg: #dbeafe;
+      --st-wash-fg: #1d4ed8;
+
+      --st-done: #10b981;
+      --st-done-bg: #d1fae5;
+      --st-done-fg: #047857;
     }
 
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.4;
+      line-height: 1.45;
       -webkit-tap-highlight-color: transparent;
     }
 
     .wrap {
-      max-width: 920px;
+      max-width: 1040px;
       margin: 0 auto;
-      padding: 12px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
 
-    .topbar {
-      background: linear-gradient(135deg, #1649b8, #1d63ed);
-      color: #fff;
-      border-radius: 14px;
-      padding: 14px 16px;
+    /* ================= HERO HEADER ================= */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #1d63ed 100%);
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 20px 22px;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .hero-top {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      gap: 10px;
+      align-items: flex-start;
+      gap: 14px;
       flex-wrap: wrap;
     }
-    .topbar h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
-    .topbar .sub { font-size: 12px; opacity: 0.9; margin-top: 2px; }
-    .conn-pill {
+    .hero-brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .group-title {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      border-radius: 999px;
+      gap: 10px;
+      font-size: clamp(26px, 4.5vw, 38px);
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      line-height: 1.05;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+    .group-chip {
       font-size: 12px;
-      font-weight: 600;
-      background: rgba(255,255,255,0.18);
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      background: #facc15;
+      color: #0f172a;
+      padding: 4px 10px;
+      border-radius: 999px;
+      vertical-align: middle;
+    }
+    .project-name {
+      margin: 2px 0 0;
+      font-size: clamp(16px, 2.5vw, 22px);
+      font-weight: 800;
+      color: #e0ecff;
+      letter-spacing: 0.2px;
+    }
+    .project-sub {
+      font-size: 13px;
+      color: #bfdbfe;
+    }
+    .hero-badges {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(4px);
     }
     .dot {
-      width: 9px;
-      height: 9px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
-      background: #fca5a5;
+      background: #f87171;
+      flex-shrink: 0;
     }
-    .dot.ok { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+    .dot.ok {
+      background: #4ade80;
+      box-shadow: 0 0 10px #4ade80;
+    }
+
+    /* Quick Connection Bar inside Hero */
+    .hero-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .hero-bar .toggle {
+      color: #e2e8f0;
+      font-size: 12.5px;
+    }
+    .hero-spacer { flex: 1 1 auto; }
+
+    /* Top 2-Mode Switcher (WITH SLAVE_RDY vs NO SLAVE_RDY) */
+    .mode-switch-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .mode-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.42);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      color: #cbd5e1;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+    .mode-btn .m-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      color: #ffffff;
+    }
+    .mode-btn .m-desc {
+      font-size: 11.5px;
+      font-weight: 500;
+      opacity: 0.85;
+    }
+    .mode-btn.active-rdy {
+      background: rgba(22, 163, 74, 0.28);
+      border-color: #4ade80;
+      box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.22);
+      color: #dcfce7;
+    }
+    .mode-btn.active-nordy {
+      background: rgba(217, 119, 6, 0.3);
+      border-color: #facc15;
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.22);
+      color: #fef9c3;
+    }
 
     .warn-banner {
       display: none;
@@ -82,24 +207,36 @@
       border: 1px solid #fdba74;
       color: #9a3412;
       border-radius: 12px;
-      padding: 12px;
+      padding: 12px 14px;
       font-size: 13px;
     }
 
+    /* ================= COMMON CARDS & CONTROLS ================= */
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
-      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
     }
-    .card-title {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--muted);
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .section-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
       text-transform: uppercase;
-      letter-spacing: 0.4px;
-      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+    }
+    .section-sub {
+      font-size: 12.5px;
+      color: var(--muted);
     }
 
     .row {
@@ -109,28 +246,36 @@
       align-items: center;
     }
     .row + .row { margin-top: 8px; }
-    .grow { flex: 1 1 0; min-width: 82px; }
+    .grow { flex: 1 1 0; min-width: 84px; }
 
     button {
       border: none;
       border-radius: 10px;
-      padding: 10px 12px;
+      padding: 9px 13px;
       font-size: 13px;
-      font-weight: 600;
-      color: #fff;
+      font-weight: 700;
+      color: #ffffff;
       cursor: pointer;
-      transition: opacity 0.15s, transform 0.05s;
+      transition: transform 0.06s, filter 0.15s, opacity 0.15s;
       touch-action: manipulation;
     }
-    button:active { transform: scale(0.98); }
+    button:hover:not(:disabled) { filter: brightness(1.06); }
+    button:active:not(:disabled) { transform: scale(0.98); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
+
     .btn-blue   { background: var(--blue); }
     .btn-red    { background: var(--red); }
     .btn-green  { background: var(--green); }
+    .btn-amber  { background: var(--amber); }
     .btn-purple { background: var(--purple); }
     .btn-gray   { background: var(--gray); }
+    .btn-glass  {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
     .btn-outline {
-      background: #eef2f8;
+      background: #f1f5f9;
       color: var(--text);
       border: 1px solid var(--border);
     }
@@ -139,261 +284,1046 @@
     input[type="number"], input[type="text"] {
       border: 1px solid var(--border);
       border-radius: 9px;
-      padding: 9px 10px;
-      font-size: 14px;
+      padding: 8px 10px;
+      font-size: 13.5px;
+      font-weight: 600;
       color: var(--text);
-      background: #fafcff;
+      background: #f8fafc;
       outline: none;
     }
-    input:focus { border-color: var(--blue); background: #fff; }
+    input:focus { border-color: var(--blue); background: #ffffff; }
 
     label.toggle {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       font-size: 13px;
-      color: var(--text);
       user-select: none;
       cursor: pointer;
     }
 
-    .washers-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 12px;
-    }
-
-    .washer-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-    .washer-id {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .drum {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      border: 3px solid var(--idle-fg);
-      background: var(--idle-bg);
-      display: grid;
-      place-items: center;
-      font-size: 18px;
-      position: relative;
-      flex-shrink: 0;
-    }
-    .drum.state-IDLE   { border-color: var(--idle-fg);   background: var(--idle-bg);   color: var(--idle-fg); }
-    .drum.state-BOOKED { border-color: var(--booked-fg); background: var(--booked-bg); color: var(--booked-fg); }
-    .drum.state-WASH   {
-      border-color: var(--wash-fg);
-      border-top-color: transparent;
-      background: var(--wash-bg);
-      color: var(--wash-fg);
-      animation: spin 1.1s linear infinite;
-    }
-    .drum.state-DONE   {
-      border-color: var(--done-fg);
-      background: var(--done-bg);
-      color: var(--done-fg);
-      animation: pulse 1s ease-in-out infinite;
-    }
-    @keyframes spin  { to { transform: rotate(360deg); } }
-    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
-
     .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       padding: 4px 10px;
       border-radius: 999px;
       font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+    .badge.state-IDLE   { background: var(--st-idle-bg);   color: var(--st-idle-fg); }
+    .badge.state-BOOKED { background: var(--st-booked-bg); color: var(--st-booked-fg); }
+    .badge.state-WASH   { background: var(--st-wash-bg);   color: var(--st-wash-fg); }
+    .badge.state-DONE   { background: var(--st-done-bg);   color: var(--st-done-fg); }
+
+    /* ================= 2 WASHING MACHINES (OLED-INSPIRED VISUAL) ================= */
+    .washers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 14px;
+    }
+    .washer-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* OLED Display Viewport per Washer */
+    .oled-screen {
+      background: radial-gradient(circle at 50% 25%, #16243d 0%, #070d18 85%);
+      color: #e2f1ff;
+      padding: 14px 16px 16px;
+      position: relative;
+      border-bottom: 2px solid #1e293b;
+    }
+    .oled-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.28);
+    }
+    .oled-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 2px 9px;
+      border: 1.5px solid #38bdf8;
+      border-radius: 6px;
+      color: #7dd3fc;
+      letter-spacing: 0.8px;
+    }
+    .oled-status-line {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: #f8fafc;
+    }
+    .rgb-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+    .rgb-lamp {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      background: var(--st-idle);
+      box-shadow: 0 0 10px var(--st-idle);
+    }
+    .rgb-lamp.state-IDLE   { background: var(--st-idle);   box-shadow: 0 0 10px var(--st-idle); }
+    .rgb-lamp.state-BOOKED { background: var(--st-booked); box-shadow: 0 0 12px var(--st-booked); }
+    .rgb-lamp.state-WASH   { background: var(--st-wash);   box-shadow: 0 0 12px var(--st-wash); }
+    .rgb-lamp.state-DONE   {
+      background: var(--st-done);
+      box-shadow: 0 0 12px var(--st-done);
+      animation: lampBlink 0.5s steps(2, start) infinite;
+    }
+    @keyframes lampBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.15; }
+    }
+
+    .oled-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 16px;
+    }
+
+    /* Front-load Washing Machine Chassis (matches STM32 bsp_oled.c) */
+    .wm-chassis {
+      width: 132px;
+      height: 146px;
+      border: 2.5px solid #93c5fd;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #172540 0%, #0d172a 100%);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+    }
+    .wm-chassis::before,
+    .wm-chassis::after {
+      content: "";
+      position: absolute;
+      bottom: -6px;
+      width: 18px;
+      height: 5px;
+      border-radius: 0 0 4px 4px;
+      background: #64748b;
+    }
+    .wm-chassis::before { left: 16px; }
+    .wm-chassis::after  { right: 16px; }
+
+    .wm-panel {
+      width: 100%;
+      height: 30px;
+      border-bottom: 2px solid #60a5fa;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+    }
+    .wm-drawer {
+      width: 34px;
+      height: 12px;
+      border: 1.5px solid #93c5fd;
+      border-radius: 3px;
+    }
+    .wm-dots {
+      display: flex;
+      gap: 5px;
+    }
+    .wm-dots span {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #38bdf8;
+    }
+    .wm-knob {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid #93c5fd;
+      position: relative;
+    }
+    .wm-knob::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 50%;
+      width: 1.5px;
+      height: 5px;
+      background: #93c5fd;
+      transform: translateX(-50%);
+    }
+
+    /* Circular Glass Door + Drum */
+    .wm-door-wrap {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      width: 100%;
+    }
+    .wm-door {
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      border: 3px solid #93c5fd;
+      padding: 5px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      background: #0a1426;
+    }
+    .wm-door::after {
+      /* Door handle */
+      content: "";
+      position: absolute;
+      right: -3px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 5px;
+      height: 22px;
+      border-radius: 3px;
+      background: #e0f2fe;
+    }
+    .wm-drum {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 2px solid #60a5fa;
+      overflow: hidden;
+      position: relative;
+      display: grid;
+      place-items: center;
+      background: #060b16;
+    }
+
+    /* Drum State Visualizations */
+    .drum-idle-glint {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      top: 10px;
+      left: 11px;
+      border-top: 2.5px solid rgba(186, 230, 253, 0.75);
+      border-left: 2.5px solid rgba(186, 230, 253, 0.75);
+      border-top-left-radius: 18px;
+    }
+    .drum-icon {
+      display: none;
+      width: 38px;
+      height: 38px;
+      z-index: 2;
+    }
+    .drum-wave {
+      display: none;
+      position: absolute;
+      inset: 0;
+    }
+    .wave-layer {
+      position: absolute;
+      width: 140px;
+      height: 140px;
+      left: -34px;
+      top: 34px;
+      border-radius: 42%;
+      background: rgba(59, 130, 246, 0.72);
+      animation: waveSpin 1.8s linear infinite;
+    }
+    .wave-layer.w2 {
+      top: 37px;
+      border-radius: 38%;
+      background: rgba(56, 189, 248, 0.48);
+      animation: waveSpin 2.5s linear infinite reverse;
+    }
+    .bubble {
+      position: absolute;
+      border-radius: 50%;
+      border: 1.5px solid #e0f2fe;
+      background: rgba(224, 242, 254, 0.35);
+      animation: bubbleFloat 1.2s ease-in-out infinite;
+    }
+    .bubble.b1 { width: 9px; height: 9px; left: 16px; top: 18px; animation-delay: 0s; }
+    .bubble.b2 { width: 7px; height: 7px; right: 16px; top: 14px; animation-delay: 0.4s; }
+    .bubble.b3 { width: 6px; height: 6px; left: 32px; top: 11px; animation-delay: 0.8s; }
+
+    @keyframes waveSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    @keyframes bubbleFloat {
+      0%, 100% { transform: translateY(0) scale(1); opacity: 0.9; }
+      50%      { transform: translateY(-5px) scale(1.15); opacity: 0.5; }
+    }
+    @keyframes iconBlink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.25; transform: scale(0.92); }
+    }
+
+    /* Toggle Drum Layers by State */
+    .wm-drum.state-IDLE   .drum-idle-glint { display: block; }
+    .wm-drum.state-BOOKED .drum-idle-glint { display: none; }
+    .wm-drum.state-BOOKED .icon-lock       { display: block; animation: iconBlink 0.9s ease-in-out infinite; }
+    .wm-drum.state-WASH   .drum-idle-glint { display: none; }
+    .wm-drum.state-WASH   .drum-wave       { display: block; }
+    .wm-drum.state-DONE   .drum-idle-glint { display: none; }
+    .wm-drum.state-DONE   .icon-check      { display: block; animation: iconBlink 0.6s steps(2, start) infinite; }
+
+    /* Right side Readout next to Drum */
+    .oled-metrics {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 120px;
+    }
+    .oled-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 36px;
+      font-weight: 900;
+      line-height: 1;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+    .oled-hint {
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.35;
+    }
+
+    /* Controls Footer of Each Washer Card */
+    .washer-controls {
+      padding: 12px 14px 14px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* ================= 2x2 SLAVE_RDY BENCHMARK TABLE ================= */
+    .compare-note {
+      background: #f0f6ff;
+      border-left: 4px solid var(--blue);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: #1e3a5f;
+      margin-bottom: 12px;
+    }
+    .bench-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 10px;
+      overflow: hidden;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .bench-table th, .bench-table td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .bench-table th {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 800;
+      font-size: 11.5px;
+      text-transform: uppercase;
+    }
+    .bench-table tr:last-child td { border-bottom: none; }
+    .res-ok   { color: #15803d; font-weight: 800; }
+    .res-warn { color: #b45309; font-weight: 800; }
+    .res-bad  { color: #dc2626; font-weight: 800; }
+
+    /* ================= CONSOLE ================= */
+    .suite-box {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
       font-weight: 700;
     }
-    .badge.state-IDLE   { background: var(--idle-bg);   color: var(--idle-fg); }
-    .badge.state-BOOKED { background: var(--booked-bg); color: var(--booked-fg); }
-    .badge.state-WASH   { background: var(--wash-bg);   color: var(--wash-fg); }
-    .badge.state-DONE   { background: var(--done-bg);   color: var(--done-fg); }
-
-    .timer-txt {
-      font-size: 20px;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      min-width: 48px;
-      text-align: right;
-    }
-
-    .suite-box {
-      margin-top: 6px;
-      font-size: 12px;
-      color: var(--muted);
-      font-weight: 600;
-    }
-
     .console {
-      background: #0f172a;
+      background: #0b1220;
       color: #e2e8f0;
       border-radius: 10px;
-      padding: 10px;
-      height: 230px;
+      padding: 10px 12px;
+      height: 240px;
       overflow-y: auto;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 11.5px;
-      line-height: 1.45;
+      line-height: 1.5;
       white-space: pre-wrap;
       word-break: break-word;
     }
     .log-tx   { color: #93c5fd; }
     .log-rx   { color: #86efac; }
-    .log-sync { color: #fde047; }
+    .log-sync { color: #fde047; font-weight: 600; }
     .log-pass { color: #4ade80; font-weight: 700; }
     .log-fail { color: #f87171; font-weight: 700; }
     .log-sys  { color: #cbd5e1; }
+    .log-warn { color: #fbbf24; font-weight: 700; }
+    .log-info { color: #38bdf8; font-weight: 600; }
+    .log-idemp{ color: #c084fc; font-weight: 700; }
+    .log-banner {
+      margin: 7px 0 3px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(37, 99, 235, 0.28);
+      border-left: 3px solid #60a5fa;
+      color: #ffffff;
+      font-weight: 800;
+    }
+    .log-banner-pass {
+      margin: 3px 0 6px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(22, 163, 74, 0.22);
+      border-left: 3px solid #4ade80;
+      color: #86efac;
+      font-weight: 800;
+    }
+    .log-banner-fail {
+      margin: 3px 0 6px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(220, 38, 38, 0.24);
+      border-left: 3px solid #f87171;
+      color: #fca5a5;
+      font-weight: 800;
+    }
+    .log-banner-lock {
+      margin: 6px 0 2px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(234, 179, 8, 0.2);
+      border-left: 3px solid #facc15;
+      color: #fef08a;
+      font-weight: 800;
+    }
+
+    /* ================= DUAL SERIAL + LIVE SPI FRAME INSPECTOR ================= */
+    .serial-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .port-select {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #f8fafc;
+      color: var(--text);
+      max-width: 210px;
+    }
+    .serial-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat-tile {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .stat-tile .k {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .stat-tile .v {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--text);
+    }
+    .stat-tile.ok   .v { color: #15803d; }
+    .stat-tile.warn .v { color: #b45309; }
+    .stat-tile.bad  .v { color: #dc2626; }
+
+    /* 4-Stage Visual Frame Flow Inspector */
+    .inspector-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .flow-box {
+      background: #0b1220;
+      color: #e2e8f0;
+      border: 1.5px solid #1e293b;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-height: 118px;
+    }
+    .flow-box.state-ok   { border-color: #22c55e; }
+    .flow-box.state-warn { border-color: #f59e0b; }
+    .flow-box.state-bad  { border-color: #ef4444; background: #1c0f16; }
+    .flow-step-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #93c5fd;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .flow-summary {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+    .byte-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .bchip {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 3px 6px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 11.5px;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+    .bchip small {
+      font-size: 8.5px;
+      font-weight: 700;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+    .b-noise { background: #3f3f46; color: #f4f4f5; border-color: #71717a; }
+    .b-sof   { background: #1e3a8a; color: #93c5fd; border-color: #3b82f6; }
+    .b-vt    { background: #3b0764; color: #e9d5ff; border-color: #a855f7; }
+    .b-seq   { background: #164e63; color: #a5f3fc; border-color: #06b6d4; }
+    .b-cmd   { background: #14532d; color: #bbf7d0; border-color: #22c55e; }
+    .b-len   { background: #422006; color: #fde68a; border-color: #eab308; }
+    .b-pay   { background: #1e293b; color: #f8fafc; border-color: #64748b; }
+    .b-crc   { background: #064e3b; color: #6ee7b7; border-color: #10b981; }
+    .b-crc-bad { background: #7f1d1d; color: #fecaca; border-color: #ef4444; }
+    .b-err   { background: #7f1d1d; color: #fecaca; border-color: #ef4444; }
+    .b-pad   { background: #111827; color: #64748b; border-color: #334155; }
+
+    .dual-serial-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 12px;
+    }
+    .serial-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .serial-pane-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .serial-console {
+      height: 270px;
+      font-size: 11px;
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <!-- Top Header -->
-    <div class="topbar">
-      <div>
-        <h1>Laundry BLE Manager</h1>
-        <div class="sub">Dual-MCU ESP32 ↔ STM32F103 (V3.1) • Giao tiếp 2 chiều &amp; Full SPI Test</div>
+    <!-- ==================== 1. HERO HEADER (NHÓM 9 + TÊN DỰ ÁN) ==================== -->
+    <header class="hero">
+      <div class="hero-top">
+        <div class="hero-brand">
+          <div class="group-title">
+            NHÓM 9
+            <span class="group-chip">ĐỒ ÁN MÔN HỌC • V3.1</span>
+          </div>
+          <h1 class="project-name">Dual-MCU Smart Shared Laundry Manager</h1>
+          <div class="project-sub">
+            Hệ thống quản lý máy giặt dùng chung • ESP32-WROOM-32 (BLE Master) ↔ STM32F103C8T6 (Custom SPI Slave + OLED)
+          </div>
+        </div>
+        <div class="hero-badges">
+          <div class="status-pill">
+            <span id="connDot" class="dot"></span>
+            <span id="connText">Chưa kết nối BLE</span>
+          </div>
+          <div id="modePill" class="status-pill">
+            SPI MODE: SLAVE_RDY ON (0ms)
+          </div>
+        </div>
       </div>
-      <div class="conn-pill">
-        <span id="connDot" class="dot"></span>
-        <span id="connText">Chưa kết nối</span>
-      </div>
-    </div>
 
-    <!-- iOS Safari / Unsupported Browser Warning -->
+      <div class="hero-bar">
+        <button id="btnConnect" class="btn-green">Kết nối LAUNDRY_BLE</button>
+        <button id="btnScanAll" class="btn-glass">Quét tất cả</button>
+        <button id="btnDisconnect" class="btn-red" disabled>Ngắt kết nối</button>
+        <button class="btn-glass btn-sm" data-cmd="PING">PING</button>
+        <button class="btn-glass btn-sm" data-cmd="STAT">STAT (Đồng bộ ngay)</button>
+        <span class="hero-spacer"></span>
+        <label class="toggle">
+          <input type="checkbox" id="cbAutoSync" checked />
+          Đồng bộ 2 chiều (1.2s)
+        </label>
+        <label class="toggle" style="opacity: 0.85;">
+          <input type="checkbox" id="cbHideAutoStat" checked />
+          Ẩn log STAT định kỳ
+        </label>
+      </div>
+
+      <!-- Chọn 2 Mode hoạt động riêng biệt ngay trên đầu -->
+      <div class="mode-switch-bar">
+        <button id="btnModeRdy" class="mode-btn active-rdy" data-cmd="MODE RDY">
+          <span class="m-title">MODE 1: CÓ SLAVE_RDY (PB0 → GPIO17)</span>
+          <span class="m-desc">Bắt tay phần cứng theo ngắt cạnh lên — nhanh tối ưu &amp; không bao giờ đọc sớm / ghi đè</span>
+        </button>
+        <button id="btnModeNoRdy" class="mode-btn" data-cmd="MODE NORDY">
+          <span class="m-title">MODE 2: KHÔNG SLAVE_RDY (Fixed-Delay 20ms)</span>
+          <span class="m-desc">Bỏ qua chân PB0, chờ cố định 20ms — SPI vẫn chạy bình thường lúc rảnh nhưng chậm &amp; dễ lỗi khi tải nặng</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Unsupported Browser Warning -->
     <div id="warnBanner" class="warn-banner">
       <strong>Trình duyệt này chưa bật Web Bluetooth.</strong><br />
-      • Trên <strong>iPhone (iOS)</strong>: tải ứng dụng miễn phí <strong>Bluefy – Web BLE Browser</strong> trên App Store rồi dán link trang này vào Bluefy.<br />
+      • Trên <strong>iPhone (iOS)</strong>: tải ứng dụng miễn phí <strong>Bluefy – Web BLE Browser</strong> trên App Store rồi mở trang này trong Bluefy.<br />
       • Trên <strong>Android / Windows / Linux / Mac</strong>: mở bằng <strong>Google Chrome</strong> hoặc <strong>Microsoft Edge</strong> (qua HTTPS hoặc <code>localhost</code>).
     </div>
 
-    <!-- 1. Connection & 2-Way Sync -->
-    <div class="card">
-      <div class="card-title">Kết nối BLE (LAUNDRY_BLE)</div>
-      <div class="row">
-        <button id="btnConnect" class="btn-blue grow">Kết nối LAUNDRY_BLE</button>
-        <button id="btnScanAll" class="btn-outline">Quét tất cả</button>
-        <button id="btnDisconnect" class="btn-gray" disabled>Ngắt kết nối</button>
-      </div>
-      <div class="row" style="justify-content: space-between;">
-        <label class="toggle">
-          <input type="checkbox" id="cbAutoSync" checked />
-          Auto-Sync 2 chiều (1.5s)
-        </label>
-        <label class="toggle" style="color: var(--muted); font-size: 12px;">
-          <input type="checkbox" id="cbHideAutoStat" checked />
-          Ẩn log STAT tự động
-        </label>
-      </div>
-      <div class="row">
-        <button class="btn-green grow" data-cmd="PING">PING</button>
-        <button class="btn-blue grow" data-cmd="STAT">STAT (Đồng bộ ngay)</button>
-      </div>
-    </div>
+    <!-- ==================== 2. HAI MÁY GIẶT MÔ PHỎNG OLED & ĐIỀU KHIỂN 2 CHIỀU ==================== -->
+    <section class="washers-grid">
+      <!-- WASHER 1 -->
+      <div class="washer-card">
+        <div class="oled-screen">
+          <div class="oled-topbar">
+            <span class="oled-tag">M1 • SW1(PA8)</span>
+            <span id="oledStat1" class="oled-status-line">FREE</span>
+            <span class="rgb-indicator">
+              <span id="lamp1" class="rgb-lamp state-IDLE"></span>
+              <span id="lampTxt1">XANH LÁ</span>
+            </span>
+          </div>
+          <div class="oled-body">
+            <div class="wm-chassis">
+              <div class="wm-panel">
+                <div class="wm-drawer"></div>
+                <div class="wm-dots"><span></span><span></span></div>
+                <div class="wm-knob"></div>
+              </div>
+              <div class="wm-door-wrap">
+                <div class="wm-door">
+                  <div id="drum1" class="wm-drum state-IDLE">
+                    <div class="drum-idle-glint"></div>
+                    <!-- Lock icon (BOOKED) -->
+                    <svg class="drum-icon icon-lock" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="5" y="11" width="14" height="10" rx="2" fill="rgba(239,68,68,0.25)"/>
+                      <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                      <circle cx="12" cy="16" r="1.2" fill="#f87171"/>
+                    </svg>
+                    <!-- Wave + Bubbles (WASHING) -->
+                    <div class="drum-wave">
+                      <div class="wave-layer"></div>
+                      <div class="wave-layer w2"></div>
+                      <span class="bubble b1"></span>
+                      <span class="bubble b2"></span>
+                      <span class="bubble b3"></span>
+                    </div>
+                    <!-- Checkmark (DONE) -->
+                    <svg class="drum-icon icon-check" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
 
-    <!-- 2. Washer Cards M1 & M2 -->
-    <div class="washers-grid">
-      <!-- Machine 1 -->
-      <div class="card">
-        <div class="washer-head">
-          <div class="washer-id">
-            <div id="drum1" class="drum state-IDLE">○</div>
-            <div>
-              <div style="font-weight: 800; font-size: 16px;">MÁY GIẶT 1 (M1)</div>
-              <span id="badge1" class="badge state-IDLE">FREE</span>
+            <div class="oled-metrics">
+              <span id="badge1" class="badge state-IDLE">IDLE • TRỐNG</span>
+              <div id="time1" class="oled-timer">00s</div>
+              <div id="hint1" class="oled-hint">Sẵn sàng đặt trước hoặc giặt ngay (App ↔ Nút SW1)</div>
             </div>
           </div>
-          <div id="time1" class="timer-txt">0s</div>
         </div>
-        <div class="row">
-          <span style="font-size: 12px; color: var(--muted);">Giặt (s):</span>
-          <input id="dur1" type="number" min="5" max="240" value="15" style="width: 72px; text-align: center;" />
-          <button class="btn-red grow" data-cmd="BOOK 1">BOOK</button>
-          <button id="btnStart1" class="btn-blue grow">START</button>
-        </div>
-        <div class="row">
-          <button class="btn-purple grow" data-cmd="EXT 1">EXT +10s</button>
-          <button class="btn-gray grow" data-cmd="CANCEL 1">CANCEL</button>
-          <button class="btn-green grow" data-cmd="RESET 1">RESET</button>
+
+        <div class="washer-controls">
+          <div class="row">
+            <span style="font-size: 12px; color: var(--muted); font-weight: 600;">Giặt (5–240s):</span>
+            <input id="dur1" type="number" min="5" max="240" value="15" style="width: 72px; text-align: center;" />
+            <button class="btn-red grow" data-cmd="BOOK 1">BOOK</button>
+            <button id="btnStart1" class="btn-blue grow">START</button>
+          </div>
+          <div class="row">
+            <button class="btn-purple grow" data-cmd="EXT 1">EXT +10s</button>
+            <button class="btn-gray grow" data-cmd="CANCEL 1">CANCEL</button>
+            <button class="btn-green grow" data-cmd="RESET 1">RESET</button>
+          </div>
         </div>
       </div>
 
-      <!-- Machine 2 -->
-      <div class="card">
-        <div class="washer-head">
-          <div class="washer-id">
-            <div id="drum2" class="drum state-IDLE">○</div>
-            <div>
-              <div style="font-weight: 800; font-size: 16px;">MÁY GIẶT 2 (M2)</div>
-              <span id="badge2" class="badge state-IDLE">FREE</span>
+      <!-- WASHER 2 -->
+      <div class="washer-card">
+        <div class="oled-screen">
+          <div class="oled-topbar">
+            <span class="oled-tag">M2 • SW2(PB15)</span>
+            <span id="oledStat2" class="oled-status-line">FREE</span>
+            <span class="rgb-indicator">
+              <span id="lamp2" class="rgb-lamp state-IDLE"></span>
+              <span id="lampTxt2">XANH LÁ</span>
+            </span>
+          </div>
+          <div class="oled-body">
+            <div class="wm-chassis">
+              <div class="wm-panel">
+                <div class="wm-drawer"></div>
+                <div class="wm-dots"><span></span><span></span></div>
+                <div class="wm-knob"></div>
+              </div>
+              <div class="wm-door-wrap">
+                <div class="wm-door">
+                  <div id="drum2" class="wm-drum state-IDLE">
+                    <div class="drum-idle-glint"></div>
+                    <svg class="drum-icon icon-lock" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="5" y="11" width="14" height="10" rx="2" fill="rgba(239,68,68,0.25)"/>
+                      <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                      <circle cx="12" cy="16" r="1.2" fill="#f87171"/>
+                    </svg>
+                    <div class="drum-wave">
+                      <div class="wave-layer"></div>
+                      <div class="wave-layer w2"></div>
+                      <span class="bubble b1"></span>
+                      <span class="bubble b2"></span>
+                      <span class="bubble b3"></span>
+                    </div>
+                    <svg class="drum-icon icon-check" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="oled-metrics">
+              <span id="badge2" class="badge state-IDLE">IDLE • TRỐNG</span>
+              <div id="time2" class="oled-timer">00s</div>
+              <div id="hint2" class="oled-hint">Sẵn sàng đặt trước hoặc giặt ngay (App ↔ Nút SW2)</div>
             </div>
           </div>
-          <div id="time2" class="timer-txt">0s</div>
         </div>
-        <div class="row">
-          <span style="font-size: 12px; color: var(--muted);">Giặt (s):</span>
-          <input id="dur2" type="number" min="5" max="240" value="15" style="width: 72px; text-align: center;" />
-          <button class="btn-red grow" data-cmd="BOOK 2">BOOK</button>
-          <button id="btnStart2" class="btn-blue grow">START</button>
-        </div>
-        <div class="row">
-          <button class="btn-purple grow" data-cmd="EXT 2">EXT +10s</button>
-          <button class="btn-gray grow" data-cmd="CANCEL 2">CANCEL</button>
-          <button class="btn-green grow" data-cmd="RESET 2">RESET</button>
-        </div>
-      </div>
-    </div>
 
-    <!-- 3. SPI Protocol & Fault Injection Tests -->
-    <div class="card">
-      <div class="card-title">Kiểm thử giao thức SPI &amp; Fault Injection</div>
-      <div class="row">
-        <button id="btnRunSuite" class="btn-purple grow">Chạy Test Suite tự động (12 bước)</button>
+        <div class="washer-controls">
+          <div class="row">
+            <span style="font-size: 12px; color: var(--muted); font-weight: 600;">Giặt (5–240s):</span>
+            <input id="dur2" type="number" min="5" max="240" value="15" style="width: 72px; text-align: center;" />
+            <button class="btn-red grow" data-cmd="BOOK 2">BOOK</button>
+            <button id="btnStart2" class="btn-blue grow">START</button>
+          </div>
+          <div class="row">
+            <button class="btn-purple grow" data-cmd="EXT 2">EXT +10s</button>
+            <button class="btn-gray grow" data-cmd="CANCEL 2">CANCEL</button>
+            <button class="btn-green grow" data-cmd="RESET 2">RESET</button>
+          </div>
+        </div>
       </div>
-      <div id="suiteStatus" class="suite-box">Chưa chạy Test Suite</div>
+    </section>
 
-      <div class="row" style="margin-top: 10px;">
-        <button class="btn-gray btn-sm grow" data-cmd="TEST CRC">TEST CRC</button>
-        <button class="btn-gray btn-sm grow" data-cmd="TEST NOISE">TEST NOISE</button>
-        <button class="btn-gray btn-sm grow" data-cmd="TEST VER">TEST VER</button>
+    <!-- ==================== 3. THỰC NGHIỆM ĐỐI CHỨNG FULL (SLAVE_RDY vs NO SLAVE_RDY) ==================== -->
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <div class="section-title">Thực nghiệm đối chứng SLAVE_RDY (PB0 → GPIO17) — Full Benchmark</div>
+          <div class="section-sub">Chạy tự động toàn bộ 6 kịch bản: Ma trận 2×2 Burst + Flood 775B (chứng minh tốc độ, đọc sớm &amp; ghi đè tràn 128B)</div>
+        </div>
+        <button id="btnRunFullExp" class="btn-blue">Chạy Thực Nghiệm Full (6 Kịch Bản Tự Động)</button>
+      </div>
+
+      <div class="compare-note">
+        <strong>Bản chất:</strong> Không có <code>SLAVE_RDY</code>, SPI vẫn chạy bình thường bằng cách chờ cố định (<strong>Fixed-Delay 20ms</strong>).
+        Nhưng khi Slave rảnh (<code>0ms</code>) thì Fixed-Delay bị <strong>lãng phí ~20ms/gói</strong>; khi Slave bận (<code>50ms &gt; 20ms</code>) thì bị <strong>đọc sớm (BAD_SOF)</strong>; và khi đẩy dữ liệu lớn (<strong>Flood 775B &gt;&gt; 128B rx_rb</strong>) thì Master <strong>ghi đè tràn buffer Slave</strong>.
+        Với <code>SLAVE_RDY</code>, hệ thống vừa <strong>nhanh nhất lúc rảnh</strong>, vừa <strong>an toàn 100% lúc bận &amp; OVF = 0B</strong>.
+      </div>
+
+      <table class="bench-table">
+        <thead>
+          <tr>
+            <th>Kịch bản thực nghiệm (TEST BURST 10)</th>
+            <th>Tải xử lý STM32</th>
+            <th>Tỷ lệ thành công</th>
+            <th>RTT trung bình</th>
+            <th>Nhận xét</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>A1. Không SLAVE_RDY</strong> (Fixed-Delay 20ms)</td>
+            <td>Rảnh (<code>0 ms</code>)</td>
+            <td id="bm_a1_ok">—</td>
+            <td id="bm_a1_rtt">—</td>
+            <td id="bm_a1_note" style="color: var(--muted);">Chạy được, nhưng chậm do chờ mù 20ms</td>
+          </tr>
+          <tr>
+            <td><strong>B1. Có SLAVE_RDY</strong> (Ngắt cạnh lên PB0)</td>
+            <td>Rảnh (<code>0 ms</code>)</td>
+            <td id="bm_b1_ok">—</td>
+            <td id="bm_b1_rtt">—</td>
+            <td id="bm_b1_note" style="color: var(--muted);">Chạy nhanh tức thì ngay khi Slave xong</td>
+          </tr>
+          <tr>
+            <td><strong>A2. Không SLAVE_RDY</strong> (Fixed-Delay 20ms)</td>
+            <td>Bận đột xuất (<code>80 ms</code>)</td>
+            <td id="bm_a2_ok">—</td>
+            <td id="bm_a2_rtt">—</td>
+            <td id="bm_a2_note" style="color: var(--muted);">80ms &gt; 3×20ms (hết retry) → đọc sớm, rớt 0/10</td>
+          </tr>
+          <tr>
+            <td><strong>B2. Có SLAVE_RDY</strong> (Ngắt cạnh lên PB0)</td>
+            <td>Bận đột xuất (<code>80 ms</code>)</td>
+            <td id="bm_b2_ok">—</td>
+            <td id="bm_b2_rtt">—</td>
+            <td id="bm_b2_note" style="color: var(--muted);">Tự động chờ đúng ~80ms → 10/10 OK không rớt gói</td>
+          </tr>
+          <tr>
+            <td><strong>F1. Flood 775B (25×31B &gt;&gt; 128B RB)</strong> • Không SLAVE_RDY</td>
+            <td>Bận (<code>80 ms</code>)</td>
+            <td id="bm_f1_ok">—</td>
+            <td id="bm_f1_rtt">—</td>
+            <td id="bm_f1_note" style="color: var(--muted);">Master đẩy dồn vượt 128B rx_rb → ghi đè &amp; tràn buffer</td>
+          </tr>
+          <tr>
+            <td><strong>F2. Flood 775B (25×31B &gt;&gt; 128B RB)</strong> • Có SLAVE_RDY</td>
+            <td>Bận (<code>80 ms</code>)</td>
+            <td id="bm_f2_ok">—</td>
+            <td id="bm_f2_rtt">—</td>
+            <td id="bm_f2_note" style="color: var(--muted);">Backpressure theo PB0 → 25/25 OK, OVF = 0B tuyệt đối</td>
+          </tr>
+        </tbody>
+      </table>
+      <div id="suiteStatus" class="suite-box">Sẵn sàng chạy thực nghiệm.</div>
+    </section>
+
+    <!-- ==================== 4. KIỂM THỬ KHUNG FRAME SPI & FAULT INJECTION ==================== -->
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <div class="section-title">Kiểm thử Custom Binary Frame &amp; Fault Injection</div>
+          <div class="section-sub">Chứng minh CRC-16, Idempotency (SEQ), Resync SOF, kiểm tra VER/CMD và Burst</div>
+        </div>
+        <button id="btnRunSuite" class="btn-purple">Chạy Test Suite Full (12 bước)</button>
+      </div>
+
+      <div class="row">
+        <button class="btn-gray btn-sm grow" data-cmd="TEST CRC">TEST CRC (Đảo bit + Retry)</button>
+        <button class="btn-gray btn-sm grow" data-cmd="TEST NOISE">TEST NOISE (4B rác + Resync)</button>
+        <button class="btn-gray btn-sm grow" data-cmd="TEST VER">TEST VER (Sai version)</button>
       </div>
       <div class="row">
-        <button class="btn-gray btn-sm grow" data-cmd="TEST CMD">TEST CMD</button>
-        <button class="btn-gray btn-sm grow" data-cmd="TEST IDEMP 1">IDEMP M1</button>
-        <button class="btn-gray btn-sm grow" data-cmd="TEST IDEMP 2">IDEMP M2</button>
+        <button class="btn-gray btn-sm grow" data-cmd="TEST CMD">TEST CMD (Lệnh lạ 0x7F)</button>
+        <button class="btn-gray btn-sm grow" data-cmd="TEST IDEMP 1">TEST IDEMP M1</button>
+        <button class="btn-gray btn-sm grow" data-cmd="TEST IDEMP 2">TEST IDEMP M2</button>
       </div>
       <div class="row">
-        <span style="font-size: 12px; color: var(--muted);">Burst (1–50):</span>
-        <input id="burstCnt" type="number" min="1" max="50" value="20" style="width: 68px; text-align: center;" />
+        <span style="font-size: 12px; color: var(--muted); font-weight: 600;">Burst / Flood (1–50):</span>
+        <input id="burstCnt" type="number" min="1" max="50" value="25" style="width: 68px; text-align: center;" />
         <button id="btnBurst" class="btn-blue btn-sm grow">TEST BURST</button>
-      </div>
-
-      <div style="font-size: 12px; color: var(--muted); margin-top: 10px; margin-bottom: 4px;">
-        Test chặn lệnh sai tại ESP32 (BLE_PARSE):
-      </div>
-      <div class="row">
-        <button class="btn-red btn-sm grow" data-cmd="BOOK 0">BOOK 0</button>
-        <button class="btn-red btn-sm grow" data-cmd="BOOK 3">BOOK 3</button>
-        <button class="btn-red btn-sm grow" data-cmd="START 1 2">START 1 2</button>
-        <button class="btn-red btn-sm grow" data-cmd="FOO">FOO</button>
+        <button id="btnFlood" class="btn-amber btn-sm grow">TEST FLOOD (31B/gói)</button>
+        <button class="btn-red btn-sm" data-cmd="BOOK 0">BOOK 0</button>
+        <button class="btn-red btn-sm" data-cmd="BOOK 3">BOOK 3</button>
+        <button class="btn-red btn-sm" data-cmd="START 1 2">START 1 2</button>
+        <button class="btn-red btn-sm" data-cmd="FOO">FOO</button>
       </div>
 
       <div class="row" style="margin-top: 10px;">
-        <input id="rawCmd" type="text" class="grow" placeholder="Nhập lệnh BLE tùy ý (vd: START 1 10)" />
-        <button id="btnSendRaw" class="btn-blue">GỬI</button>
+        <input id="rawCmd" type="text" class="grow" placeholder="Nhập lệnh BLE tùy ý (vd: START 1 20, MODE NORDY 0, MODE RDY 50)..." />
+        <button id="btnSendRaw" class="btn-blue">GỬI LỆNH</button>
       </div>
-    </div>
+    </section>
 
-    <!-- 4. Live BLE Console -->
-    <div class="card">
-      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
-        <div class="card-title" style="margin: 0;">Log giao tiếp BLE (TX / Notify / Sync 2 chiều)</div>
+    <!-- ==================== 5. LIVE SPI FRAME INSPECTOR & DUAL-MCU SERIAL CONSOLE ==================== -->
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <div class="section-title">Live SPI Frame Inspector &amp; Dual-MCU Hardware Console (Web Serial 115200 bps)</div>
+          <div class="section-sub">Đọc log thật song song từ USB ESP32 + USB-TTL STM32, bóc tách từng byte khung SPI &amp; tự kiểm chứng CRC-16</div>
+        </div>
+        <div class="row" style="gap: 6px;">
+          <button id="btnDownloadAllLog" class="btn-outline btn-sm">Tải Log Tổng Hợp 2 MCU (.txt)</button>
+          <button id="btnClearSerial" class="btn-outline btn-sm">Xóa Serial</button>
+        </div>
+      </div>
+
+      <div id="serialWarn" class="warn-banner" style="margin-bottom: 10px;">
+        <strong>Web Serial API</strong> chỉ hỗ trợ trên <strong>Google Chrome / Microsoft Edge / Brave (Laptop/PC)</strong>. Trên điện thoại vẫn dùng đầy đủ điều khiển BLE ở phía trên.
+      </div>
+
+      <div class="serial-bar">
+        <select id="selEspPort" class="port-select" style="display: none;"></select>
+        <button id="btnSerEsp" class="btn-blue btn-sm">Cắm USB ESP32 (MCU1)</button>
+        <button id="btnSerEspDisc" class="btn-outline btn-sm" disabled>Ngắt ESP32</button>
+        <span class="serial-pill">
+          <span id="espSerDot" class="dot"></span>
+          <span id="espSerTxt">ESP32: Chưa nối</span>
+        </span>
+
+        <select id="selStmPort" class="port-select" style="display: none;"></select>
+        <button id="btnSerStm" class="btn-green btn-sm">Cắm USB-TTL STM32 (MCU2)</button>
+        <button id="btnSerStmDisc" class="btn-outline btn-sm" disabled>Ngắt STM32</button>
+        <span class="serial-pill">
+          <span id="stmSerDot" class="dot"></span>
+          <span id="stmSerTxt">STM32: Chưa nối</span>
+        </span>
+
+        <button id="btnRefreshPorts" class="btn-outline btn-sm" style="display: none;" title="Quét lại cổng USB">↻ Quét cổng</button>
+        <label class="toggle" style="margin-left: auto; font-size: 12px; font-weight: 700; color: var(--blue-dark);">
+          <input type="checkbox" id="cbAutoSerialGate" checked />
+          Tự động mở UART khi chạy Test &amp; đóng khóa log khi xong
+        </label>
+      </div>
+
+      <!-- Live Counters -->
+      <div class="stats-strip">
+        <div class="stat-tile">
+          <span class="k">ESP32 TX Frames</span>
+          <span id="stTx" class="v">0</span>
+        </div>
+        <div class="stat-tile ok">
+          <span class="k">ESP32 RX OK</span>
+          <span id="stRxOk" class="v">0</span>
+        </div>
+        <div class="stat-tile ok">
+          <span class="k">Web CRC-16 Khớp</span>
+          <span id="stCrcOk" class="v">0</span>
+        </div>
+        <div class="stat-tile warn">
+          <span class="k">Retry / Resync</span>
+          <span id="stRetry" class="v">0</span>
+        </div>
+        <div class="stat-tile bad">
+          <span class="k">Đọc sớm (BAD_SOF/FRM)</span>
+          <span id="stBadRx" class="v">0</span>
+        </div>
+        <div class="stat-tile bad">
+          <span class="k">Ghi đè / Dồn khung STM32</span>
+          <span id="stOverrun" class="v">0</span>
+        </div>
+      </div>
+
+      <!-- 4-Step Live Frame Breakdown -->
+      <div class="inspector-grid">
+        <div id="flowTx" class="flow-box">
+          <div class="flow-step-title">
+            <span>1. Pha 1 Write (ESP32 → MOSI)</span>
+            <span id="flowTxTag">—</span>
+          </div>
+          <div id="flowTxBytes" class="byte-strip">
+            <span class="flow-summary">Chờ khung [SPI_TX] từ ESP32...</span>
+          </div>
+          <div id="flowTxInfo" class="flow-summary">SOF | VER_TYPE | SEQ | CMD | LEN | PAYLOAD | CRC-16</div>
+        </div>
+
+        <div id="flowSync" class="flow-box">
+          <div class="flow-step-title">
+            <span>2. Đồng bộ (SLAVE_RDY vs Fixed 20ms)</span>
+            <span id="flowSyncTag">—</span>
+          </div>
+          <div id="flowSyncInfo" class="flow-summary">
+            Chờ tín hiệu [SLAVE_RDY] hoặc [NO_SLAVE_RDY] từ ESP32...
+          </div>
+        </div>
+
+        <div id="flowStm" class="flow-box">
+          <div class="flow-step-title">
+            <span>3. STM32 Slave (SPI1 ISR → rx_rb)</span>
+            <span id="flowStmTag">—</span>
+          </div>
+          <div id="flowStmBytes" class="byte-strip">
+            <span class="flow-summary">Chờ khung [SPI_RX] / [TX_ACK] từ STM32...</span>
+          </div>
+          <div id="flowStmInfo" class="flow-summary">Hiển thị khung thực nhận, RESYNC, IDEMP_CACHE và phát hiện ghi đè/dồn khung.</div>
+        </div>
+
+        <div id="flowRx" class="flow-box">
+          <div class="flow-step-title">
+            <span>4. Pha 2 Read (STM32 → MISO 16B)</span>
+            <span id="flowRxTag">—</span>
+          </div>
+          <div id="flowRxBytes" class="byte-strip">
+            <span class="flow-summary">Chờ khung [SPI_RX] từ ESP32...</span>
+          </div>
+          <div id="flowRxInfo" class="flow-summary">Kiểm chứng SOF=0xA5, SEQ khớp và CRC-16/CCITT-FALSE độc lập.</div>
+        </div>
+      </div>
+
+      <!-- Dual Parallel Serial Consoles -->
+      <div class="dual-serial-grid">
+        <div class="serial-pane">
+          <div class="serial-pane-head">
+            <span>CONSOLE 1 — MCU1 ESP32 (Master • USB-UART0)</span>
+            <span style="color: var(--muted); font-weight: 600;">115200 bps</span>
+          </div>
+          <div id="espConsole" class="console serial-console"></div>
+        </div>
+        <div class="serial-pane">
+          <div class="serial-pane-head">
+            <span>CONSOLE 2 — MCU2 STM32 (Slave • PA9 USB-TTL)</span>
+            <span style="color: var(--muted); font-weight: 600;">115200 bps</span>
+          </div>
+          <div id="stmConsole" class="console serial-console"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. LIVE BLE CONSOLE ==================== -->
+    <section class="card">
+      <div class="section-head" style="margin-bottom: 8px;">
+        <div class="section-title">Nhật ký giao tiếp BLE (TX / Notify / Đồng bộ 2 chiều)</div>
         <div class="row" style="gap: 6px;">
           <button id="btnCopyLog" class="btn-outline btn-sm">Copy</button>
           <button id="btnDownloadLog" class="btn-outline btn-sm">Tải .txt</button>
@@ -401,7 +1331,7 @@
         </div>
       </div>
       <div id="console" class="console"></div>
-    </div>
+    </section>
   </div>
 
   <script>
@@ -431,9 +1361,12 @@
 
       const machineState = { 1: "IDLE", 2: "IDLE" };
       const rawLogLines = [];
+      let spiModeUseRdy = true;
+      let spiModeDelayMs = 0;
 
-      /* Automated Test Suite state */
+      /* Automated Suite / 2x2 Benchmark Runner */
       let suiteRunning = false;
+      let suiteTitle = "Test Suite";
       let suiteSteps = [];
       let suiteIdx = 0;
       let suitePass = 0;
@@ -453,13 +1386,13 @@
       function addLog(text, cls = "log-sys") {
         const line = `${nowStr()} ${text}`;
         rawLogLines.push(line);
-        if (rawLogLines.length > 500) rawLogLines.shift();
+        if (rawLogLines.length > 600) rawLogLines.shift();
 
         const div = document.createElement("div");
         div.className = cls;
         div.textContent = line;
         consoleEl.appendChild(div);
-        while (consoleEl.childNodes.length > 500) {
+        while (consoleEl.childNodes.length > 600) {
           consoleEl.removeChild(consoleEl.firstChild);
         }
         consoleEl.scrollTop = consoleEl.scrollHeight;
@@ -474,44 +1407,90 @@
         el("btnDisconnect").disabled = !isOk;
       }
 
-      function updateMachineUi(id, st, sec) {
-        machineState[id] = st;
-        const badge = el("badge" + id);
-        const drum  = el("drum" + id);
-        const time  = el("time" + id);
-
-        const label = st === "IDLE" ? "FREE" : st;
-        badge.textContent = label;
-        badge.className = `badge state-${st}`;
-        drum.className  = `drum state-${st}`;
-        time.textContent = `${sec}s`;
-
-        if (st === "IDLE")        drum.textContent = "○";
-        else if (st === "BOOKED") drum.textContent = "🔒";
-        else if (st === "WASH")   drum.textContent = "◐";
-        else if (st === "DONE")   drum.textContent = "✓";
-        else                      drum.textContent = "?";
+      function updateModeUi(useRdy, delayMs) {
+        spiModeUseRdy = useRdy;
+        spiModeDelayMs = delayMs;
+        const pill = el("modePill");
+        const bRdy = el("btnModeRdy");
+        const bNo  = el("btnModeNoRdy");
+        if (useRdy) {
+          pill.textContent = delayMs > 0
+            ? `SPI MODE: SLAVE_RDY ON (Busy ${delayMs}ms)`
+            : `SPI MODE: SLAVE_RDY ON (Chuẩn)`;
+          pill.style.borderColor = "rgba(74, 222, 128, 0.55)";
+          bRdy.className = "mode-btn active-rdy";
+          bNo.className  = "mode-btn";
+        } else {
+          pill.textContent = `SPI MODE: NO SLAVE_RDY (Fixed 20ms • Busy ${delayMs}ms)`;
+          pill.style.borderColor = "rgba(250, 204, 21, 0.7)";
+          bRdy.className = "mode-btn";
+          bNo.className  = "mode-btn active-nordy";
+        }
       }
 
-      function writeGattCompat(characteristic, bytes) {
-        if (typeof characteristic.writeValueWithResponse === "function") {
-          return characteristic.writeValueWithResponse(bytes);
+      function updateMachineUi(id, rawState, sec) {
+        const norm = (rawState === "WASHING" || rawState === "WASH") ? "WASH" : rawState;
+        machineState[id] = norm;
+
+        const drum     = el("drum" + id);
+        const badge    = el("badge" + id);
+        const timeEl   = el("time" + id);
+        const oledStat = el("oledStat" + id);
+        const lamp     = el("lamp" + id);
+        const lampTxt  = el("lampTxt" + id);
+        const hint     = el("hint" + id);
+        const swName   = id === 1 ? "SW1" : "SW2";
+        const secStr   = String(sec).padStart(2, "0") + "s";
+
+        timeEl.textContent = secStr;
+
+        if (norm === "BOOKED") {
+          drum.className = "wm-drum state-BOOKED";
+          lamp.className = "rgb-lamp state-BOOKED";
+          lampTxt.textContent = "ĐỎ";
+          oledStat.textContent = `BOOK ${sec}s`;
+          badge.className = "badge state-BOOKED";
+          badge.textContent = "BOOKED • ĐÃ ĐẶT";
+          hint.textContent = `Đang giữ chỗ (${sec}s) — Bấm START hoặc nhấn nút ${swName} để giặt`;
+        } else if (norm === "WASH") {
+          drum.className = "wm-drum state-WASH";
+          lamp.className = "rgb-lamp state-WASH";
+          lampTxt.textContent = "XANH DƯƠNG";
+          oledStat.textContent = `WASH ${sec}s`;
+          badge.className = "badge state-WASH";
+          badge.textContent = "WASHING • ĐANG GIẶT";
+          hint.textContent = `Đang chạy chu trình (${sec}s) — Có thể bấm EXT +10s hoặc RESET`;
+        } else if (norm === "DONE") {
+          drum.className = "wm-drum state-DONE";
+          lamp.className = "rgb-lamp state-DONE";
+          lampTxt.textContent = "CHỚP XANH";
+          oledStat.textContent = "DONE";
+          badge.className = "badge state-DONE";
+          badge.textContent = "DONE • HOÀN THÀNH";
+          hint.textContent = `Đã giặt xong! Bấm RESET hoặc nhấn nút ${swName} xác nhận lấy đồ`;
+        } else {
+          drum.className = "wm-drum state-IDLE";
+          lamp.className = "rgb-lamp state-IDLE";
+          lampTxt.textContent = "XANH LÁ";
+          oledStat.textContent = "FREE";
+          badge.className = "badge state-IDLE";
+          badge.textContent = "IDLE • TRỐNG";
+          hint.textContent = `Sẵn sàng đặt trước hoặc giặt ngay (App ↔ Nút ${swName})`;
         }
-        if (typeof characteristic.writeValueWithoutResponse === "function") {
-          return characteristic.writeValueWithoutResponse(bytes);
-        }
-        return characteristic.writeValue(bytes);
       }
 
       function enqueueWrite(cmd) {
-        if (!connected || !cmdChar) return Promise.resolve(false);
-        const bytes = encoder.encode(cmd);
         writeChain = writeChain.then(async () => {
           if (!connected || !cmdChar) return false;
-          await writeGattCompat(cmdChar, bytes);
+          const bytes = encoder.encode(cmd);
+          if (cmdChar.properties.writeWithoutResponse) {
+            await cmdChar.writeValueWithoutResponse(bytes);
+          } else {
+            await cmdChar.writeValue(bytes);
+          }
           return true;
         }).catch((err) => {
-          addLog(`[BLE] Lỗi ghi '${cmd}': ${err.message || err}`, "log-fail");
+          addLog(`[ERR] Ghi BLE '${cmd}' thất bại: ${err.message || err}`, "log-fail");
           userCmdInFlight = false;
           return false;
         });
@@ -521,11 +1500,13 @@
       function startAutoSync() {
         stopAutoSync();
         autoSyncTimer = setInterval(() => {
-          if (connected && el("cbAutoSync").checked && !userCmdInFlight && !suiteRunning) {
+          /* Auto-Sync chạy cả ở MODE RDY lẫn MODE NORDY 0ms (chỉ tạm dừng khi cố tình tạo lỗi NORDY delay > 20ms) */
+          const canPoll = spiModeUseRdy || (spiModeDelayMs <= 15);
+          if (connected && el("cbAutoSync").checked && canPoll && !userCmdInFlight && !suiteRunning) {
             lastSentWasAutoStat = true;
             enqueueWrite("STAT");
           }
-        }, 1500);
+        }, 1200);
       }
 
       function stopAutoSync() {
@@ -558,13 +1539,13 @@
           cmdChar  = await service.getCharacteristic(CMD_UUID);
           statChar = await service.getCharacteristic(STAT_UUID);
 
-          await statChar.startNotifications();
+          /* Attach listener BEFORE startNotifications() for Linux BlueZ reliability */
           statChar.addEventListener("characteristicvaluechanged", onNotify);
+          await statChar.startNotifications();
 
           setConnUi(true, `Đã kết nối: ${bleDevice.name || TARGET_NAME}`);
-          addLog(`[BLE] Đã kết nối & bật Notify thành công (${bleDevice.name || TARGET_NAME}).`, "log-pass");
+          addLog(`[BLE] Kết nối thành công (${bleDevice.name || TARGET_NAME}) — Đồng bộ 2 chiều đã bật.`, "log-pass");
 
-          /* Initial sync + start 2-way auto polling */
           setTimeout(() => {
             if (connected) {
               lastSentWasAutoStat = false;
@@ -573,7 +1554,7 @@
             }
           }, 250);
         } catch (err) {
-          setConnUi(false, "Chưa kết nối");
+          setConnUi(false, "Chưa kết nối BLE");
           addLog(`[BLE] Kết nối bị hủy/lỗi: ${err.message || err}`, "log-fail");
         }
       }
@@ -598,26 +1579,58 @@
         statChar = null;
         bleServer = null;
         userCmdInFlight = false;
-        setConnUi(false, "Chưa kết nối");
+        setConnUi(false, "Chưa kết nối BLE");
         addLog("[BLE] Đã ngắt kết nối.", "log-sys");
       }
 
-      function sendUserCommand(cmd) {
+      let singleTestActive = false;
+      let singleTestCmd = "";
+      let autoOpenedSlots = { esp: false, stm: false };
+      let autoCloseTimer = null;
+
+      function isSingleTestCommand(cmd) {
+        const u = cmd.trim().toUpperCase();
+        return u.startsWith("TEST ") || u === "BOOK 0" || u === "BOOK 3" || u === "START 1 2" || u === "FOO";
+      }
+
+      function sleepMs(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      async function sendUserCommand(cmd) {
         const clean = cmd.trim();
         if (!clean) return;
         if (!connected || !cmdChar) {
-          addLog("[BLE] Chưa kết nối LAUNDRY_BLE!", "log-fail");
+          addLog("[BLE] Hãy kết nối LAUNDRY_BLE trước!", "log-fail");
           return;
         }
         if (suiteRunning) {
-          addLog("[SUITE] Đang chạy Test Suite, vui lòng đợi xong hoặc nhấn Dừng.", "log-sys");
+          addLog("[SUITE] Đang chạy kịch bản tự động, vui lòng đợi xong hoặc bấm Dừng.", "log-sys");
           return;
         }
         lastSentWasAutoStat = false;
         userCmdInFlight = true;
         clearTimeout(userCmdTimeout);
-        const lockMs = clean.toUpperCase().startsWith("TEST BURST") ? 12000 : 3000;
-        userCmdTimeout = setTimeout(() => { userCmdInFlight = false; }, lockMs);
+        const lockMs = (clean.toUpperCase().startsWith("TEST BURST") || clean.toUpperCase().startsWith("TEST FLOOD")) ? 18000 : 3500;
+        userCmdTimeout = setTimeout(() => {
+          userCmdInFlight = false;
+          if (singleTestActive) {
+            singleTestActive = false;
+            appendTestBannerToBoth(`✖ [TIMEOUT] Test lẻ: ${singleTestCmd}`, "log-banner-fail");
+            autoCloseSerialsAfterTest(350);
+          }
+        }, lockMs);
+
+        if (isSingleTestCommand(clean)) {
+          singleTestActive = true;
+          singleTestCmd = clean;
+          if (el("cbAutoSerialGate").checked) {
+            await autoOpenSerialsForTest(false);
+          }
+          appendTestBannerToBoth(`▶ [TEST LẺ] ${clean}  (Mode: ${spiModeUseRdy ? "WITH SLAVE_RDY" : "NO SLAVE_RDY"}, Busy: ${spiModeDelayMs}ms)`, "log-banner");
+        } else {
+          singleTestActive = false;
+        }
 
         addLog(`TX -> ${clean}`, "log-tx");
         enqueueWrite(clean);
@@ -629,14 +1642,16 @@
           const [, s1, t1, s2, t2] = statM;
           const prev1 = machineState[1];
           const prev2 = machineState[2];
-          const changed = (s1 !== prev1) || (s2 !== prev2);
+          const n1 = (s1 === "WASHING" || s1 === "WASH") ? "WASH" : s1;
+          const n2 = (s2 === "WASHING" || s2 === "WASH") ? "WASH" : s2;
+          const changed = (n1 !== prev1) || (n2 !== prev2);
 
           if (fromAutoStat) {
-            if (s1 !== prev1) {
-              addLog(`[SYNC 2 CHIỀU] M1 đổi trạng thái (nút bấm/timer): ${prev1} -> ${s1} (${t1}s)`, "log-sync");
+            if (n1 !== prev1) {
+              addLog(`[SYNC 2 CHIỀU] STM32 cập nhật M1 (nút SW1/timer): ${prev1} -> ${n1} (${t1}s)`, "log-sync");
             }
-            if (s2 !== prev2) {
-              addLog(`[SYNC 2 CHIỀU] M2 đổi trạng thái (nút bấm/timer): ${prev2} -> ${s2} (${t2}s)`, "log-sync");
+            if (n2 !== prev2) {
+              addLog(`[SYNC 2 CHIỀU] STM32 cập nhật M2 (nút SW2/timer): ${prev2} -> ${n2} (${t2}s)`, "log-sync");
             }
           }
           updateMachineUi(1, s1, Number(t1));
@@ -654,6 +1669,12 @@
         if (idempM) {
           const st = idempM[2];
           updateMachineUi(Number(idempM[1]), st, st === "BOOKED" ? 30 : 0);
+          return true;
+        }
+
+        const modeM = payload.match(/MODE\s+(RDY|NORDY)\s+DLY=(\d+)ms/);
+        if (modeM) {
+          updateModeUi(modeM[1] === "RDY", Number(modeM[2]));
           return true;
         }
         return false;
@@ -674,94 +1695,243 @@
           return;
         }
 
+        if (singleTestActive) {
+          const isBad = payload.startsWith("ERR ") || payload.startsWith("NACK ") || payload.startsWith("FLOOD 0/") || payload.startsWith("BURST 0/");
+          appendTestBannerToBoth(`${isBad ? "✖" : "✔"} [KẾT QUẢ ${singleTestCmd}] -> ${payload}`, isBad ? "log-banner-fail" : "log-banner-pass");
+          singleTestActive = false;
+          autoCloseSerialsAfterTest(400);
+        }
+
         if (!(wasAuto && el("cbHideAutoStat").checked && !changed)) {
           addLog(`RX <- ${payload}`, "log-rx");
         }
       }
 
       /* --------------------------------------------------------------------
-       * Automated 12-Step Full Protocol Test Suite
+       * Automated Test Runner (Full 12-Step & 2x2 SLAVE_RDY Benchmark)
        * -------------------------------------------------------------------- */
-      function startSuite() {
-        if (!connected || !cmdChar) {
-          addLog("[SUITE] Hãy kết nối LAUNDRY_BLE trước.", "log-fail");
+      function fillBenchRow(key, payload, okClass) {
+        const okEl  = el(`bm_${key}_ok`);
+        const rttEl = el(`bm_${key}_rtt`);
+        const mb = payload.match(/BURST\s+(\d+\/\d+)\s+AVG=(\d+)ms/);
+        if (mb) {
+          okEl.textContent  = `${mb[1]} OK`;
+          okEl.className    = okClass;
+          rttEl.textContent = mb[1].startsWith("0/") ? "N/A (Rớt gói)" : `${mb[2]} ms`;
+          rttEl.className   = okClass;
           return;
         }
-        suiteSteps = [
-          { name: "1. PING kết nối SPI",                 cmd: "PING",          expect: "OK PING" },
-          { name: "2. RESET M2 về IDLE (chuẩn bị IDEMP)",cmd: "RESET 2",       expect: "M2 IDLE" },
-          { name: "3. TEST CRC (đảo bit + tự Retry)",    cmd: "TEST CRC",      expect: "OK PING" },
-          { name: "4. TEST NOISE (4B rác + Resync)",     cmd: "TEST NOISE",    expect: "OK PING" },
-          { name: "5. TEST VER (sai version -> NACK)",   cmd: "TEST VER",      expect: "NACK ERR_UNSUPPORTED_VER" },
-          { name: "6. TEST CMD (lệnh lạ -> NACK)",       cmd: "TEST CMD",      expect: "NACK ERR_UNKNOWN_CMD" },
-          { name: "7. TEST IDEMP 2 (trùng SEQ -> cache)",cmd: "TEST IDEMP 2",  expect: "IDEMP OK M2 BOOKED" },
-          { name: "8. BOOK 2 lần 2 (SEQ mới -> ERR_BUSY)",cmd:"BOOK 2",        expect: "NACK ERR_BUSY" },
-          { name: "9. CANCEL 2 trả về IDLE",             cmd: "CANCEL 2",      expect: "M2 IDLE" },
-          { name: "10. TEST BURST 10 gói liên tiếp",     cmd: "TEST BURST 10", expect: "BURST 10/10" },
-          { name: "11. Chặn lệnh sai BOOK 3",            cmd: "BOOK 3",        expect: "ERR_OUT_OF_RANGE" },
-          { name: "12. STAT đồng bộ trạng thái",         cmd: "STAT",          expect: "M1:" }
-        ];
+        const mf = payload.match(/FLOOD\s+(\d+\/\d+)\s+(\d+B)\s+OVF=(\d+B)/);
+        if (mf) {
+          okEl.textContent  = `${mf[1]} OK (${mf[2]})`;
+          okEl.className    = okClass;
+          rttEl.textContent = mf[1].startsWith("0/") ? "TRÀN / GHI ĐÈ" : `OVF=${mf[3]}`;
+          rttEl.className   = okClass;
+        }
+      }
+
+      let suiteStepToken = 0;
+      let suitePollTimer = null;
+      let suiteVisibleTotal = 0;
+      let suiteVisibleDone = 0;
+      let suppressSerialDuringSetup = false;
+
+      function isStepMatched(step, payload) {
+        if (typeof step.check === "function") {
+          return !!step.check(payload);
+        }
+        return payload.startsWith(step.expect);
+      }
+
+      async function startSuiteWith(title, steps) {
+        if (!connected || !cmdChar) {
+          addLog(`[${title}] Hãy kết nối LAUNDRY_BLE trước.`, "log-fail");
+          return;
+        }
+        suiteTitle = title;
+        suiteSteps = steps;
         suiteRunning = true;
         suiteIdx = 0;
         suitePass = 0;
         suiteFail = 0;
-        el("btnRunSuite").textContent = "Dừng Test Suite";
-        addLog(`========== BẮT ĐẦU TEST SUITE (${suiteSteps.length} bước) ==========`, "log-sync");
+        suiteVisibleTotal = steps.filter((s) => !s.silent).length;
+        suiteVisibleDone = 0;
+        suppressSerialDuringSetup = false;
+        el("btnRunSuite").textContent = "Dừng Test";
+        el("btnRunFullExp").disabled = true;
+
+        if (el("cbAutoSerialGate").checked) {
+          await autoOpenSerialsForTest(true);
+        }
+        appendTestBannerToBoth(`════ BẮT ĐẦU ${title} (${suiteVisibleTotal} KỊCH BẢN) ════`, "log-banner");
+        addLog(`========== BẮT ĐẦU ${title} (${suiteVisibleTotal} kịch bản) ==========`, "log-sync");
         runSuiteStep();
       }
 
+      function startSuite() {
+        startSuiteWith("TEST SUITE FULL (12 BƯỚC)", [
+          { name: "1. PING kết nối SPI",                  cmd: "PING",          expect: "OK PING" },
+          { name: "2. RESET M2 về IDLE (chuẩn bị IDEMP)", cmd: "RESET 2",       expect: "M2 IDLE" },
+          { name: "3. TEST CRC (đảo bit + tự Retry)",     cmd: "TEST CRC",      expect: "OK PING" },
+          { name: "4. TEST NOISE (4B rác + Resync)",      cmd: "TEST NOISE",    expect: "OK PING" },
+          { name: "5. TEST VER (sai version -> NACK)",    cmd: "TEST VER",      expect: "NACK ERR_UNSUPPORTED_VER" },
+          { name: "6. TEST CMD (lệnh lạ -> NACK)",        cmd: "TEST CMD",      expect: "NACK ERR_UNKNOWN_CMD" },
+          { name: "7. TEST IDEMP 2 (trùng SEQ -> cache)", cmd: "TEST IDEMP 2",  expect: "IDEMP OK M2 BOOKED" },
+          { name: "8. BOOK 2 lần 2 (SEQ mới -> ERR_BUSY)",cmd: "BOOK 2",        expect: "NACK ERR_BUSY" },
+          { name: "9. CANCEL 2 trả về IDLE",              cmd: "CANCEL 2",      expect: "M2 IDLE" },
+          { name: "10. TEST BURST 10 gói liên tiếp",      cmd: "TEST BURST 10", expect: "BURST 10/10" },
+          { name: "11. Chặn lệnh sai BOOK 3",             cmd: "BOOK 3",        expect: "ERR_OUT_OF_RANGE" },
+          { name: "12. STAT đồng bộ trạng thái",          cmd: "STAT",          expect: "M1:" }
+        ]);
+      }
+
+      function startFullExperiment() {
+        ["a1", "b1", "a2", "b2", "f1", "f2"].forEach((k) => {
+          el(`bm_${k}_ok`).textContent = "Đang đo...";
+          el(`bm_${k}_ok`).className = "";
+          el(`bm_${k}_rtt`).textContent = "...";
+          el(`bm_${k}_rtt`).className = "";
+        });
+
+        startSuiteWith("THỰC NGHIỆM FULL: SLAVE_RDY vs NO SLAVE_RDY", [
+          { name: "Setup A1", cmd: "MODE NORDY 0",  expect: "MODE NORDY DLY=0ms",  silent: true },
+          { name: "A1. Không SLAVE_RDY (Fixed 20ms) • Slave rảnh (0ms)", cmd: "TEST BURST 10", expect: "BURST 10/10", bench: "a1", benchCls: "res-warn", okBannerCls: "log-banner-lock", okTag: "⚠ [CHẬM - FIXED 20ms]" },
+
+          { name: "Setup B1", cmd: "MODE RDY 0",    expect: "MODE RDY DLY=0ms",    silent: true },
+          { name: "B1. Có SLAVE_RDY (PB0) • Slave rảnh (0ms)",           cmd: "TEST BURST 10", expect: "BURST 10/10", bench: "b1", benchCls: "res-ok", okBannerCls: "log-banner-pass", okTag: "✔ [ĐẠT 100% - WITH SLAVE_RDY]" },
+
+          { name: "Setup A2", cmd: "MODE NORDY 80", expect: "MODE NORDY DLY=80ms", silent: true },
+          { name: "A2. Không SLAVE_RDY (Fixed 20ms) • Slave bận (80ms)", cmd: "TEST BURST 10", expect: "BURST <10/10", check: (p) => /^BURST [0-9]\/10/.test(p), bench: "a2", benchCls: "res-bad", okBannerCls: "log-banner-fail", okTag: "✖ [LỖI ĐỌC SỚM - KHÔNG SLAVE_RDY]" },
+
+          { name: "Setup B2", cmd: "MODE RDY 80",   expect: "MODE RDY DLY=80ms",   silent: true },
+          { name: "B2. Có SLAVE_RDY (PB0) • Slave bận (80ms)",           cmd: "TEST BURST 10", expect: "BURST 10/10", bench: "b2", benchCls: "res-ok", okBannerCls: "log-banner-pass", okTag: "✔ [ĐẠT 100% - WITH SLAVE_RDY]" },
+
+          { name: "Setup F1", cmd: "MODE NORDY 80", expect: "MODE NORDY DLY=80ms", silent: true },
+          { name: "F1. Flood 775B (>>128B RB) • Không SLAVE_RDY (80ms)", cmd: "TEST FLOOD 25", expect: "FLOOD <25/25", check: (p) => /^FLOOD (?:[0-9]|1[0-9]|2[0-4])\/25/.test(p), bench: "f1", benchCls: "res-bad", okBannerCls: "log-banner-fail", okTag: "✖ [TRÀN 128B / GHI ĐÈ - KHÔNG SLAVE_RDY]", postDelayMs: 450 },
+
+          { name: "Setup F2", cmd: "MODE RDY 80",   expect: "MODE RDY DLY=80ms",   silent: true },
+          { name: "F2. Flood 775B (>>128B RB) • Có SLAVE_RDY (80ms)",    cmd: "TEST FLOOD 25", expect: "FLOOD 25/25", bench: "f2", benchCls: "res-ok", okBannerCls: "log-banner-pass", okTag: "✔ [ĐẠT 100% - WITH SLAVE_RDY]" },
+
+          { name: "Khôi phục MODE RDY", cmd: "MODE RDY", expect: "MODE RDY DLY=0ms", silent: true }
+        ]);
+      }
+
+      function deliverSyntheticNotify(payload) {
+        if (!payload) return;
+        userCmdInFlight = false;
+        clearTimeout(userCmdTimeout);
+        parseNotifyAndSync(payload, false);
+        if (suiteRunning) {
+          handleSuiteResponse(payload);
+        }
+      }
+
       function runSuiteStep() {
+        clearTimeout(suitePollTimer);
         if (!suiteRunning || suiteIdx >= suiteSteps.length) {
           finishSuite();
           return;
         }
         const s = suiteSteps[suiteIdx];
-        el("suiteStatus").textContent = `Đang chạy ${suiteIdx + 1}/${suiteSteps.length}: ${s.cmd}`;
+        const myToken = ++suiteStepToken;
+        suppressSerialDuringSetup = !!s.silent;
         lastSentWasAutoStat = false;
-        addLog(`TX -> ${s.cmd}  (${s.name})`, "log-tx");
+
+        if (!s.silent) {
+          suiteVisibleDone++;
+          el("suiteStatus").textContent = `Đang chạy ${suiteVisibleDone}/${suiteVisibleTotal}: ${s.name}`;
+          appendTestBannerToBoth(`▶ [${suiteVisibleDone}/${suiteVisibleTotal}] ${s.name}  |  TX: ${s.cmd}`, "log-banner");
+          addLog(`TX -> ${s.cmd}  (${s.name})`, "log-tx");
+        } else {
+          el("suiteStatus").textContent = `Đang chuyển chế độ (${s.cmd})...`;
+        }
         enqueueWrite(s.cmd);
 
+        /* Linux BlueZ fallback: if GATT Notify isn't delivered in time, read Status characteristic directly */
+        const pollDelay = (s.cmd.startsWith("TEST BURST") || s.cmd.startsWith("TEST FLOOD")) ? 4500 : 1400;
+        suitePollTimer = setTimeout(async () => {
+          if (!suiteRunning || myToken !== suiteStepToken || !statChar) return;
+          try {
+            const val = await statChar.readValue();
+            if (!suiteRunning || myToken !== suiteStepToken) return;
+            const text = decoder.decode(val).trim();
+            if (text && isStepMatched(s, text)) {
+              deliverSyntheticNotify(text);
+            }
+          } catch (_) {}
+        }, pollDelay);
+
         clearTimeout(suiteTimer);
-        const tmo = s.cmd.startsWith("TEST BURST") ? 12000 : 6000;
+        const tmo = (s.cmd.startsWith("TEST BURST") || s.cmd.startsWith("TEST FLOOD")) ? 18000 : 6000;
         suiteTimer = setTimeout(() => {
-          if (!suiteRunning) return;
-          suiteFail++;
+          if (!suiteRunning || myToken !== suiteStepToken) return;
+          clearTimeout(suitePollTimer);
+          suppressSerialDuringSetup = false;
+          if (!s.silent) {
+            suiteFail++;
+            appendTestBannerToBoth(`✖ [FAIL - TIMEOUT] ${s.name}`, "log-banner-fail");
+          }
           addLog(`[SUITE][FAIL] ${s.name} -> TIMEOUT`, "log-fail");
           suiteIdx++;
-          setTimeout(runSuiteStep, 250);
+          setTimeout(runSuiteStep, 300);
         }, tmo);
       }
 
       function handleSuiteResponse(payload) {
         clearTimeout(suiteTimer);
+        clearTimeout(suitePollTimer);
+        suiteStepToken++;
         const s = suiteSteps[suiteIdx];
-        if (payload.startsWith(s.expect)) {
-          suitePass++;
-          addLog(`[SUITE][PASS] ${s.name} -> ${payload}`, "log-pass");
-        } else {
-          suiteFail++;
-          addLog(`[SUITE][FAIL] ${s.name} | mong đợi '${s.expect}...' nhưng nhận '${payload}'`, "log-fail");
+        if (s.bench) {
+          fillBenchRow(s.bench, payload, s.benchCls || "res-ok");
         }
+        const ok = isStepMatched(s, payload);
+        if (!s.silent) {
+          if (ok) {
+            suitePass++;
+            const tag = s.okTag || "✔ [PASS]";
+            const cls = s.okBannerCls || "log-banner-pass";
+            appendTestBannerToBoth(`${tag} ${s.name}  →  ${payload}`, cls);
+            addLog(`[SUITE] ${tag} ${s.name} -> ${payload}`, cls === "log-banner-fail" ? "log-fail" : (cls === "log-banner-lock" ? "log-warn" : "log-pass"));
+          } else {
+            suiteFail++;
+            appendTestBannerToBoth(`✖ [FAIL] ${s.name}  →  nhận '${payload}' (kỳ vọng '${s.expect}')`, "log-banner-fail");
+            addLog(`[SUITE][FAIL] ${s.name} | mong đợi '${s.expect}' nhưng nhận '${payload}'`, "log-fail");
+          }
+        } else if (!ok) {
+          addLog(`[SETUP][WARN] ${s.cmd} nhận '${payload}'`, "log-fail");
+        }
+        const nextDelay = s.postDelayMs || (s.silent ? 180 : 320);
         suiteIdx++;
-        setTimeout(runSuiteStep, 250);
+        setTimeout(runSuiteStep, nextDelay);
       }
 
       function finishSuite() {
         clearTimeout(suiteTimer);
+        clearTimeout(suitePollTimer);
         suiteRunning = false;
-        el("btnRunSuite").textContent = "Chạy Test Suite tự động (12 bước)";
-        const summary = `Kết quả Test Suite: ${suitePass}/${suiteSteps.length} PASS, ${suiteFail} FAIL`;
+        suppressSerialDuringSetup = false;
+        el("btnRunSuite").textContent = "Chạy Test Suite Full (12 bước)";
+        el("btnRunFullExp").disabled = false;
+        const summary = `Kết quả ${suiteTitle}: ${suitePass}/${suiteVisibleTotal} PASS, ${suiteFail} FAIL`;
         el("suiteStatus").textContent = summary;
         addLog(`========== ${summary} ==========`, suiteFail === 0 ? "log-pass" : "log-fail");
+        appendTestBannerToBoth(`■ KẾT THÚC: ${summary}`, suiteFail === 0 ? "log-banner-pass" : "log-banner-fail");
+        autoCloseSerialsAfterTest(450);
       }
 
       function stopSuite() {
         if (!suiteRunning) return;
         clearTimeout(suiteTimer);
+        clearTimeout(suitePollTimer);
         suiteRunning = false;
-        el("btnRunSuite").textContent = "Chạy Test Suite tự động (12 bước)";
-        el("suiteStatus").textContent = "Test Suite đã dừng.";
+        suppressSerialDuringSetup = false;
+        el("btnRunSuite").textContent = "Chạy Test Suite Full (12 bước)";
+        el("btnRunFullExp").disabled = false;
+        el("suiteStatus").textContent = `${suiteTitle} đã dừng.`;
         addLog("[SUITE] Đã dừng.", "log-sys");
+        appendTestBannerToBoth(`■ ĐÃ DỪNG ${suiteTitle}`, "log-banner-lock");
+        autoCloseSerialsAfterTest(300);
       }
 
       /* Wire UI controls */
@@ -785,8 +1955,15 @@
         const n = el("burstCnt").value.trim();
         sendUserCommand(n ? `TEST BURST ${n}` : "TEST BURST 20");
       });
+      el("btnFlood").addEventListener("click", () => {
+        const n = el("burstCnt").value.trim();
+        sendUserCommand(n ? `TEST FLOOD ${n}` : "TEST FLOOD 25");
+      });
       el("btnRunSuite").addEventListener("click", () => {
         suiteRunning ? stopSuite() : startSuite();
+      });
+      el("btnRunFullExp").addEventListener("click", () => {
+        if (!suiteRunning) startFullExperiment();
       });
 
       const sendRaw = () => {
@@ -802,7 +1979,7 @@
       });
 
       el("cbAutoSync").addEventListener("change", (e) => {
-        addLog(`[SYNC] Auto-Sync 2 chiều: ${e.target.checked ? "BẬT" : "TẮT"}`, "log-sync");
+        addLog(`[SYNC] Đồng bộ 2 chiều (App ↔ STM32): ${e.target.checked ? "BẬT" : "TẮT"}`, "log-sync");
       });
 
       el("btnClearLog").addEventListener("click", () => {
@@ -812,7 +1989,7 @@
       el("btnCopyLog").addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(rawLogLines.join("\n"));
-          addLog("[SYS] Đã copy log vào clipboard.", "log-sys");
+          addLog("[SYS] Đã copy nhật ký vào clipboard.", "log-sys");
         } catch (_) {
           addLog("[SYS] Không copy tự động được — hãy bấm Tải .txt hoặc bôi đen log.", "log-sys");
         }
@@ -821,12 +1998,704 @@
         const blob = new Blob([rawLogLines.join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = `laundry-ble-log-${Date.now()}.txt`;
+        a.download = `nhom9-laundry-ble-log-${Date.now()}.txt`;
         a.click();
         URL.revokeObjectURL(a.href);
       });
 
-      addLog("Sẵn sàng. Nhấn 'Kết nối LAUNDRY_BLE' để bắt đầu (iPhone: mở bằng Bluefy; PC/Android: Chrome).", "log-sys");
+      addLog("NHÓM 9 — Dual-MCU Smart Shared Laundry Manager sẵn sàng. Nhấn 'Kết nối LAUNDRY_BLE' để bắt đầu.", "log-sys");
+
+      /* ====================================================================
+       * 5. WEB SERIAL DUAL-MCU CONSOLE + LIVE SPI FRAME INSPECTOR
+       * ==================================================================== */
+      const CMD_MAP = {
+        0x01: "PING", 0x02: "STAT", 0x03: "BOOK", 0x04: "CANCEL",
+        0x05: "START", 0x06: "EXT", 0x07: "RESET", 0x08: "MODE", 0x09: "ECHO"
+      };
+      const TYPE_MAP = { 1: "REQ", 2: "ACK", 3: "NACK" };
+
+      const espConsoleEl = el("espConsole");
+      const stmConsoleEl = el("stmConsole");
+      const espRawLines  = [];
+      const stmRawLines  = [];
+      const mergedLines  = [];
+
+      const stats = { tx: 0, rxOk: 0, crcOk: 0, retry: 0, badRx: 0, overrun: 0 };
+
+      if (!("serial" in navigator)) {
+        el("serialWarn").style.display = "block";
+        el("btnSerEsp").disabled = true;
+        el("btnSerStm").disabled = true;
+      }
+
+      function crc16CcittFalse(bytes) {
+        let crc = 0xFFFF;
+        for (let i = 0; i < bytes.length; i++) {
+          crc ^= (bytes[i] << 8);
+          for (let b = 0; b < 8; b++) {
+            crc = (crc & 0x8000) ? (((crc << 1) ^ 0x1021) & 0xFFFF) : ((crc << 1) & 0xFFFF);
+          }
+        }
+        return crc;
+      }
+
+      function parseHexBytes(hexStr) {
+        return hexStr.trim().split(/\s+/).filter(Boolean).map((h) => parseInt(h, 16)).filter((n) => !Number.isNaN(n));
+      }
+
+      function hex2(n) {
+        return n.toString(16).toUpperCase().padStart(2, "0");
+      }
+
+      function hex4(n) {
+        return n.toString(16).toUpperCase().padStart(4, "0");
+      }
+
+      function updateStatsUi() {
+        el("stTx").textContent      = String(stats.tx);
+        el("stRxOk").textContent    = String(stats.rxOk);
+        el("stCrcOk").textContent   = String(stats.crcOk);
+        el("stRetry").textContent   = String(stats.retry);
+        el("stBadRx").textContent   = String(stats.badRx);
+        el("stOverrun").textContent = String(stats.overrun);
+      }
+
+      function makeChip(valHex, label, cls) {
+        const span = document.createElement("span");
+        span.className = `bchip ${cls}`;
+        span.innerHTML = `${valHex}<small>${label}</small>`;
+        return span;
+      }
+
+      /* Decode a raw SPI byte buffer (may have leading noise or stacked frames) into visual chips */
+      function renderFrameChips(container, bytes, forceErr = false) {
+        container.innerHTML = "";
+        if (!bytes || bytes.length === 0) {
+          container.innerHTML = '<span class="flow-summary">(không có byte)</span>';
+          return { valid: false, stacked: false };
+        }
+
+        if (forceErr) {
+          const show = Math.min(bytes.length, 16);
+          for (let i = 0; i < show; i++) {
+            container.appendChild(makeChip(hex2(bytes[i]), i === 0 ? "BAD_SOF" : `B${i}`, "b-err"));
+          }
+          return { valid: false, stacked: false };
+        }
+
+        const sofIdx = bytes.indexOf(0xA5);
+        if (sofIdx < 0) {
+          for (let i = 0; i < Math.min(bytes.length, 16); i++) {
+            container.appendChild(makeChip(hex2(bytes[i]), "NO_SOF", "b-err"));
+          }
+          return { valid: false, stacked: false };
+        }
+
+        for (let i = 0; i < sofIdx; i++) {
+          container.appendChild(makeChip(hex2(bytes[i]), "NOISE", "b-noise"));
+        }
+
+        const f = bytes.slice(sofIdx);
+        if (f.length < 7) {
+          for (let i = 0; i < f.length; i++) {
+            container.appendChild(makeChip(hex2(f[i]), "SHORT", "b-err"));
+          }
+          return { valid: false, stacked: false };
+        }
+
+        const ver  = (f[1] >> 4) & 0x0F;
+        const type = f[1] & 0x0F;
+        const seq  = f[2];
+        const cmd  = f[3];
+        const len  = f[4];
+        const flen = 5 + len + 2;
+
+        if (f.length < flen) {
+          for (let i = 0; i < Math.min(f.length, 16); i++) {
+            container.appendChild(makeChip(hex2(f[i]), "TRUNC", "b-err"));
+          }
+          return { valid: false, stacked: false };
+        }
+
+        const rxCrc   = ((f[5 + len] << 8) | f[6 + len]) & 0xFFFF;
+        const calcCrc = crc16CcittFalse(f.slice(0, 5 + len));
+        const crcOk   = (rxCrc === calcCrc);
+
+        container.appendChild(makeChip(hex2(f[0]), "SOF", "b-sof"));
+        container.appendChild(makeChip(hex2(f[1]), `V${ver}·${TYPE_MAP[type] || "?"}`, ver === 1 ? "b-vt" : "b-err"));
+        container.appendChild(makeChip(hex2(seq), `SEQ=${seq}`, "b-seq"));
+        container.appendChild(makeChip(hex2(cmd), CMD_MAP[cmd] || "UNK", CMD_MAP[cmd] ? "b-cmd" : "b-err"));
+        container.appendChild(makeChip(hex2(len), `LEN=${len}`, "b-len"));
+
+        for (let i = 0; i < len; i++) {
+          container.appendChild(makeChip(hex2(f[5 + i]), `P${i}`, "b-pay"));
+        }
+
+        const crcCls = crcOk ? "b-crc" : "b-crc-bad";
+        container.appendChild(makeChip(`${hex2(f[5 + len])} ${hex2(f[6 + len])}`, crcOk ? "CRC ✓" : `CRC ✗ (${hex4(calcCrc)})`, crcCls));
+
+        /* Detect stacked/overwritten frames inside STM32 rx_rb (extra bytes after frame that are not 0xFF padding) */
+        const trailing = f.slice(flen);
+        const stacked  = trailing.some((b) => b !== 0xFF);
+        if (stacked) {
+          container.appendChild(makeChip(`+${trailing.length}B`, "GHI ĐÈ!", "b-err"));
+        } else if (trailing.length > 0) {
+          container.appendChild(makeChip(`FF×${trailing.length}`, "PAD", "b-pad"));
+        }
+
+        return { valid: true, crcOk, calcCrc, rxCrc, ver, type, seq, cmd, len, sofIdx, stacked, trailingLen: trailing.length };
+      }
+
+      function appendSerialLine(which, text, cls) {
+        const line = `${nowStr()} ${text}`;
+        const arr  = (which === "esp") ? espRawLines : stmRawLines;
+        const pane = (which === "esp") ? espConsoleEl : stmConsoleEl;
+        arr.push(line);
+        if (arr.length > 800) arr.shift();
+
+        mergedLines.push(`${nowStr()} [${which.toUpperCase()}] ${text}`);
+        if (mergedLines.length > 1600) mergedLines.shift();
+
+        const div = document.createElement("div");
+        div.className = cls;
+        div.textContent = line;
+        pane.appendChild(div);
+        while (pane.childNodes.length > 800) {
+          pane.removeChild(pane.firstChild);
+        }
+        pane.scrollTop = pane.scrollHeight;
+      }
+
+      function classifySerialLine(line) {
+        if (line.includes("[BAD_SOF]") || line.includes("[BAD_FRAME]") || line.includes("[SPI_ERR]") || line.includes("[ERROR]") || line.includes("[TX_NACK]")) return "log-fail";
+        if (line.includes("[NO_SLAVE_RDY]") || line.includes("[RETRY]") || line.includes("[WARN]")) return "log-warn";
+        if (line.includes("[IDEMP_CACHE]") || line.includes("RESYNC")) return "log-idemp";
+        if (line.includes("[SLAVE_RDY]") || line.includes("[BTN]") || line.includes("[TIMEOUT]") || line.includes("[DONE]")) return "log-info";
+        if (line.includes("[SPI_TX]")) return "log-tx";
+        if (line.includes("[SPI_RX]") || line.includes("[TX_ACK]") || line.includes("[RESULT]") || line.includes("[STAT]") || line.includes("[TEST_BURST]")) return "log-rx";
+        return "log-sys";
+      }
+
+      /* Inspect ESP32 Serial Lines -> Update Flow Boxes 1, 2, 4 */
+      function inspectEspLine(line) {
+        /* 1. [SPI_TX] (7B) A5 11 00 01 00 46 1D | ... */
+        const txM = line.match(/\[SPI_TX\]\s+\((\d+)B\)\s+([0-9A-Fa-f ]+?)\s+\|\s*(.*)$/);
+        if (txM) {
+          stats.tx++;
+          const bytes = parseHexBytes(txM[2]);
+          const info  = renderFrameChips(el("flowTxBytes"), bytes, false);
+          if (info.crcOk) stats.crcOk++;
+          const hasInject = line.includes("[BAD_CRC_INJECT]") || line.includes("[BAD_VER]") || line.includes("[BAD_CMD]");
+          el("flowTx").className = "flow-box " + (hasInject ? "state-warn" : "state-ok");
+          el("flowTxTag").textContent = `${txM[1]}B`;
+          el("flowTxInfo").textContent = txM[3];
+          updateStatsUi();
+          return;
+        }
+
+        /* 2a. [SLAVE_RDY] HIGH (wait=4ms) -> Phase 2 Read (16B) */
+        const rdyM = line.match(/\[SLAVE_RDY\]\s+HIGH\s+\(wait=(\d+)ms\)/);
+        if (rdyM) {
+          el("flowSync").className = "flow-box state-ok";
+          el("flowSyncTag").textContent = `PB0 HIGH • ${rdyM[1]}ms`;
+          el("flowSyncInfo").innerHTML = `<strong style="color:#4ade80;">CÓ SLAVE_RDY:</strong> STM32 nạp xong DR và kéo PB0=HIGH sau <strong>${rdyM[1]} ms</strong> → ESP32 đọc Pha 2 ngay lập tức.`;
+          return;
+        }
+
+        /* 2b. [NO_SLAVE_RDY] Fixed wait 20ms done (ignore PB0) -> Phase 2 Read (16B) */
+        const nordyM = line.match(/\[NO_SLAVE_RDY\]\s+(.+)$/);
+        if (nordyM) {
+          el("flowSync").className = "flow-box state-warn";
+          el("flowSyncTag").textContent = "IGNORE PB0";
+          el("flowSyncInfo").innerHTML = `<strong style="color:#fbbf24;">KHÔNG DÙNG SLAVE_RDY:</strong> ${nordyM[1]} (không biết STM32 đã ghi xong hay chưa!).`;
+          return;
+        }
+
+        /* 4a. [SPI_RX] (8B/16B) A5 12 ... | ... */
+        const rxOkM = line.match(/\[SPI_RX\]\s+\((\d+)B\/(\d+)B\)\s+([0-9A-Fa-f ]+?)\s+\|\s*(.*)$/);
+        if (rxOkM) {
+          stats.rxOk++;
+          const bytes = parseHexBytes(rxOkM[3]);
+          const info  = renderFrameChips(el("flowRxBytes"), bytes, false);
+          if (info.crcOk) stats.crcOk++;
+          const isNack = line.includes("TYPE=NACK");
+          el("flowRx").className = "flow-box " + (isNack ? "state-warn" : "state-ok");
+          el("flowRxTag").textContent = `${rxOkM[1]}B/${rxOkM[2]}B`;
+          el("flowRxInfo").textContent = `${rxOkM[4]} | Web CRC-16: ${info.crcOk ? "KHỚP ✓" : "SAI ✗"}`;
+          updateStatsUi();
+          return;
+        }
+
+        /* 4b. [SPI_RX][BAD_SOF] or [BAD_FRAME] (16B) FF FF ... */
+        const rxErrM = line.match(/\[SPI_RX\]\[(BAD_SOF|BAD_FRAME)\]\s+\((\d+)B\)\s+([0-9A-Fa-f ]+)$/);
+        if (rxErrM) {
+          stats.badRx++;
+          const reason = rxErrM[1];
+          const bytes  = parseHexBytes(rxErrM[3]);
+          renderFrameChips(el("flowRxBytes"), bytes, reason === "BAD_SOF");
+          el("flowRx").className = "flow-box state-bad";
+          el("flowRxTag").textContent = reason;
+          el("flowRxInfo").innerHTML = (reason === "BAD_SOF")
+            ? `<strong style="color:#f87171;">ĐỌC SỚM (BAD_SOF):</strong> Byte đầu là <code>0x${bytes.length ? hex2(bytes[0]) : "??"}</code> (≠ 0xA5) — STM32 chưa kịp nạp phản hồi vào SPI1->DR!`
+            : `<strong style="color:#f87171;">LỆCH KHUNG / LỆCH SEQ (BAD_FRAME):</strong> Nhận khung cũ hoặc khung hỏng do mất đồng bộ giữa 2 MCU!`;
+          el("flowSync").className = "flow-box state-bad";
+          updateStatsUi();
+          return;
+        }
+
+        if (line.includes("[RETRY]")) {
+          stats.retry++;
+          updateStatsUi();
+        }
+      }
+
+      /* Inspect STM32 Serial Lines -> Update Flow Box 3 */
+      function inspectStmLine(line) {
+        /* [SPI_RX] (7B) A5 11 ... (optional | RESYNC skipped=4B) */
+        const rxM = line.match(/\[SPI_RX\]\s+\((\d+)B\)\s+([0-9A-Fa-f ]+?)(?:\s+\|\s*(.*))?$/);
+        if (rxM) {
+          const rxLen = Number(rxM[1]);
+          const bytes = parseHexBytes(rxM[2]);
+          const extra = rxM[3] || "";
+          const info  = renderFrameChips(el("flowStmBytes"), bytes, false);
+          if (extra.includes("RESYNC")) stats.retry++;
+
+          if (info.stacked) {
+            stats.overrun++;
+            el("flowStm").className = "flow-box state-bad";
+            el("flowStmTag").textContent = `DỒN KHUNG (${rxLen}B)!`;
+            el("flowStmInfo").innerHTML = `<strong style="color:#f87171;">PHÁT HIỆN GHI ĐÈ / DỒN KHUNG:</strong> STM32 nhận liền <strong>${rxLen}B</strong> (+${info.trailingLen}B gói sau đè vào rx_rb khi gói trước chưa trả xong)!`;
+          } else {
+            el("flowStm").className = "flow-box " + (extra.includes("RESYNC") ? "state-warn" : "state-ok");
+            el("flowStmTag").textContent = `RX ${rxLen}B`;
+            el("flowStmInfo").textContent = extra
+              ? `STM32 nhận ${rxLen}B — ${extra} | Web CRC-16: ${info.crcOk ? "KHỚP ✓" : "SAI ✗"}`
+              : `STM32 nhận khung hợp lệ (${rxLen}B) | Web CRC-16: ${info.crcOk ? "KHỚP ✓" : "SAI ✗"}`;
+          }
+          updateStatsUi();
+          return;
+        }
+
+        /* [TX_ACK] / [TX_NACK] / [IDEMP_CACHE] */
+        const ovfM = line.match(/OVF=(\d+)B/);
+        if (ovfM && Number(ovfM[1]) > 0) {
+          stats.overrun = Math.max(stats.overrun, Number(ovfM[1]));
+          updateStatsUi();
+        }
+        const txM = line.match(/\[(TX_ACK|TX_NACK|IDEMP_CACHE)\]\s+(.+)$/);
+        if (txM) {
+          const kind = txM[1];
+          const cls  = (kind === "TX_NACK") ? "state-warn" : "state-ok";
+          if (!el("flowStm").className.includes("state-bad")) {
+            el("flowStm").className = `flow-box ${cls}`;
+          }
+          el("flowStmTag").textContent = kind;
+          el("flowStmInfo").textContent = txM[2];
+          return;
+        }
+
+        if (line.includes("[SPI_ERR]")) {
+          stats.overrun++;
+          el("flowStm").className = "flow-box state-bad";
+          el("flowStmTag").textContent = "SPI_ERR";
+          el("flowStmInfo").innerHTML = `<strong style="color:#f87171;">LỖI KHUNG STM32:</strong> ${line}`;
+          updateStatsUi();
+        }
+      }
+
+      /* Dual Serial Controller: auto-uses local pyserial SSE bridge (./run_app.sh)
+       * to avoid Chrome Linux CP2102/CH340 Web Serial bugs, with Web Serial fallback. */
+      let useLocalBridge = false;
+      let sseSource = null;
+
+      const serialState = {
+        esp: { port: null, reader: null, active: false },
+        stm: { port: null, reader: null, active: false }
+      };
+
+      function setSerialUi(which, isOpen, label) {
+        serialConnected[which] = !!isOpen;
+        const dot  = el(which === "esp" ? "espSerDot" : "stmSerDot");
+        const txt  = el(which === "esp" ? "espSerTxt" : "stmSerTxt");
+        const btnC = el(which === "esp" ? "btnSerEsp" : "btnSerStm");
+        const btnD = el(which === "esp" ? "btnSerEspDisc" : "btnSerStmDisc");
+        dot.className = isOpen ? "dot ok" : "dot";
+        txt.textContent = label;
+        btnC.disabled = isOpen;
+        btnD.disabled = !isOpen;
+      }
+
+      function appendSerialLinesBatch(which, lines) {
+        if (!lines || lines.length === 0) return;
+        const arr  = (which === "esp") ? espRawLines : stmRawLines;
+        const pane = (which === "esp") ? espConsoleEl : stmConsoleEl;
+        const frag = document.createDocumentFragment();
+        const ts   = nowStr();
+        let added  = 0;
+
+        for (const text of lines) {
+          /* Ẩn log nhiễu của NimBLE và log nội bộ của các bước setup MODE ẩn */
+          if (text.includes("NimBLE: GATT procedure") || text.includes("NimBLE: att_handle=")) continue;
+          if (suppressSerialDuringSetup) continue;
+
+          const line = `${ts} ${text}`;
+          arr.push(line);
+          if (arr.length > 800) arr.shift();
+
+          mergedLines.push(`${ts} [${which.toUpperCase()}] ${text}`);
+          if (mergedLines.length > 1600) mergedLines.shift();
+
+          const div = document.createElement("div");
+          div.className = classifySerialLine(text);
+          div.textContent = line;
+          frag.appendChild(div);
+          added++;
+
+          if (which === "esp") inspectEspLine(text);
+          else inspectStmLine(text);
+        }
+
+        if (added === 0) return;
+        pane.appendChild(frag);
+        while (pane.childNodes.length > 800) {
+          pane.removeChild(pane.firstChild);
+        }
+        pane.scrollTop = pane.scrollHeight;
+      }
+
+      async function fetchWithTimeout(url, opts = {}, ms = 4000) {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), ms);
+        try {
+          return await fetch(url, { ...opts, signal: ctrl.signal });
+        } finally {
+          clearTimeout(t);
+        }
+      }
+
+      async function refreshLocalPorts() {
+        try {
+          const resp = await fetchWithTimeout("/api/serial/ports", { cache: "no-store" }, 2500);
+          if (!resp.ok) return false;
+          const data = await resp.json();
+          if (!data || !data.ok || !data.pyserial) return false;
+
+          useLocalBridge = true;
+          el("serialWarn").style.display = "none";
+          el("selEspPort").style.display = "inline-block";
+          el("selStmPort").style.display = "inline-block";
+          el("btnRefreshPorts").style.display = "inline-block";
+
+          const ports = data.ports || [];
+          const fillSelect = (selEl, preferredIdx) => {
+            const prev = selEl.value;
+            selEl.innerHTML = "";
+            if (ports.length === 0) {
+              const opt = document.createElement("option");
+              opt.value = "";
+              opt.textContent = "(Chưa thấy cổng USB)";
+              selEl.appendChild(opt);
+              return;
+            }
+            ports.forEach((p) => {
+              const opt = document.createElement("option");
+              opt.value = p.device;
+              opt.textContent = `${p.device} — ${p.description}`;
+              selEl.appendChild(opt);
+            });
+            if (prev && ports.some((p) => p.device === prev)) {
+              selEl.value = prev;
+            } else if (ports[preferredIdx]) {
+              selEl.value = ports[preferredIdx].device;
+            }
+          };
+
+          fillSelect(el("selEspPort"), 0);
+          fillSelect(el("selStmPort"), ports.length > 1 ? 1 : 0);
+
+          if (data.status) {
+            ["esp", "stm"].forEach((w) => {
+              const s = data.status[w];
+              if (s) {
+                setSerialUi(w, !!s.connected, s.connected ? `${w.toUpperCase()}: ${s.port}` : `${w.toUpperCase()}: Chưa nối`);
+              }
+            });
+          }
+
+          if (!sseSource) {
+            sseSource = new EventSource("/api/serial/events");
+            sseSource.onmessage = (ev) => {
+              try {
+                const msg = JSON.parse(ev.data);
+                if (msg.type === "shutdown") {
+                  try { sseSource.close(); } catch (_) {}
+                  sseSource = null;
+                  disconnectBle();
+                  setConnUi(false, "Server đã dừng");
+                  window.close();
+                  return;
+                }
+                const w = msg.which;
+                if (w !== "esp" && w !== "stm") return;
+                if (msg.type === "lines" && Array.isArray(msg.lines)) {
+                  appendSerialLinesBatch(w, msg.lines);
+                } else if (msg.type === "line" && msg.line) {
+                  appendSerialLinesBatch(w, [msg.line]);
+                } else if (msg.type === "status") {
+                  setSerialUi(w, !!msg.connected, msg.connected ? `${w.toUpperCase()}: ${msg.port}` : `${w.toUpperCase()}: Chưa nối`);
+                  if (msg.message) appendSerialLine(w, msg.message, msg.connected ? "log-pass" : "log-sys");
+                } else if (msg.type === "error" && msg.message) {
+                  appendSerialLine(w, msg.message, "log-fail");
+                }
+              } catch (_) {}
+            };
+          }
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function connectSerial(which) {
+        const name = which.toUpperCase();
+
+        /* Mode 1: Local pyserial bridge via ./run_app.sh (atomic no-reset mode) */
+        if (useLocalBridge) {
+          const sel = el(which === "esp" ? "selEspPort" : "selStmPort");
+          let port = sel.value;
+          if (!port) {
+            await refreshLocalPorts();
+            port = sel.value;
+          }
+          if (!port) {
+            appendSerialLine(which, `[SERIAL] Không tìm thấy cổng USB nào. Hãy cắm dây rồi bấm '↻ Quét cổng'.`, "log-fail");
+            return;
+          }
+          const btnC = el(which === "esp" ? "btnSerEsp" : "btnSerStm");
+          btnC.disabled = true;
+          try {
+            const resp = await fetchWithTimeout("/api/serial/connect", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ which, port, baud: 115200 })
+            }, 4000);
+            const data = await resp.json();
+            if (!data.ok) {
+              btnC.disabled = false;
+              appendSerialLine(which, `[SERIAL] Mở ${port} thất bại: ${data.error}`, "log-fail");
+            }
+          } catch (err) {
+            btnC.disabled = false;
+            appendSerialLine(which, `[SERIAL] Lỗi kết nối local server: ${err.message || err}`, "log-fail");
+          }
+          return;
+        }
+
+        /* Mode 2: Browser Web Serial fallback (e.g. GitHub Pages) */
+        if (!("serial" in navigator)) return;
+        const st = serialState[which];
+        try {
+          const port = await navigator.serial.requestPort();
+          await port.open({
+            baudRate: 115200,
+            dataBits: 8,
+            stopBits: 1,
+            parity: "none",
+            flowControl: "none",
+            bufferSize: 4096
+          });
+          try {
+            await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+          } catch (_) {}
+
+          st.port   = port;
+          st.active = true;
+          setSerialUi(which, true, `${name}: Đã nối (115200)`);
+          appendSerialLine(which, `[SERIAL] Đã mở cổng ${name} @ 115200 bps (Web Serial).`, "log-pass");
+
+          const dec = new TextDecoder("utf-8");
+          let buf = "";
+
+          (async () => {
+            try {
+              while (st.active && port.readable) {
+                const reader = port.readable.getReader();
+                st.reader = reader;
+                try {
+                  while (st.active) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    if (value) {
+                      buf += dec.decode(value, { stream: true });
+                      const parts = buf.split(/\r?\n/);
+                      buf = parts.pop() || "";
+                      for (const rawLine of parts) {
+                        const clean = rawLine.trim();
+                        if (!clean) continue;
+                        appendSerialLine(which, clean, classifySerialLine(clean));
+                        if (which === "esp") inspectEspLine(clean);
+                        else inspectStmLine(clean);
+                      }
+                    }
+                  }
+                } catch (err) {
+                  if (st.active) {
+                    appendSerialLine(which, `[SERIAL] Lỗi đọc ${name}: ${err.message || err}`, "log-fail");
+                  }
+                  if (!port.readable) break;
+                } finally {
+                  try { reader.releaseLock(); } catch (_) {}
+                  st.reader = null;
+                }
+              }
+            } finally {
+              try { if (st.port) await st.port.close(); } catch (_) {}
+              st.port   = null;
+              st.reader = null;
+              st.active = false;
+              setSerialUi(which, false, `${name}: Chưa nối`);
+            }
+          })();
+        } catch (err) {
+          appendSerialLine(which, `[SERIAL] Mở cổng ${name} bị hủy/lỗi: ${err.message || err}`, "log-fail");
+        }
+      }
+
+      async function disconnectSerial(which) {
+        if (useLocalBridge) {
+          try {
+            await fetchWithTimeout("/api/serial/disconnect", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ which })
+            }, 3000);
+          } catch (_) {}
+          return;
+        }
+        const st = serialState[which];
+        st.active = false;
+        if (st.reader) {
+          try { await st.reader.cancel(); } catch (_) {}
+        }
+        appendSerialLine(which, `[SERIAL] Đã ngắt cổng ${which.toUpperCase()}.`, "log-sys");
+      }
+
+      el("btnSerEsp").addEventListener("click", () => connectSerial("esp"));
+      el("btnSerEspDisc").addEventListener("click", () => disconnectSerial("esp"));
+      el("btnSerStm").addEventListener("click", () => connectSerial("stm"));
+      el("btnSerStmDisc").addEventListener("click", () => disconnectSerial("stm"));
+      el("btnRefreshPorts").addEventListener("click", () => refreshLocalPorts());
+
+      /* Probe local pyserial bridge on load */
+      refreshLocalPorts();
+
+      const serialConnected = { esp: false, stm: false };
+      let testOpenedSlots = { esp: false, stm: false };
+
+      function clearSerialLogs() {
+        espRawLines.length = 0;
+        stmRawLines.length = 0;
+        mergedLines.length = 0;
+        espConsoleEl.innerHTML = "";
+        stmConsoleEl.innerHTML = "";
+        Object.keys(stats).forEach((k) => { stats[k] = 0; });
+        updateStatsUi();
+      }
+
+      function appendTestBannerToBoth(text, cls = "log-banner") {
+        const ts = nowStr();
+        ["esp", "stm"].forEach((which) => {
+          /* Chỉ in tiêu đề phân đoạn vào khung MCU nào thực sự đang nối (hoặc vừa mở trong bài test này) */
+          if (!serialConnected[which] && !testOpenedSlots[which]) return;
+          const arr  = (which === "esp") ? espRawLines : stmRawLines;
+          const pane = (which === "esp") ? espConsoleEl : stmConsoleEl;
+          arr.push(`${ts} ${text}`);
+          const div = document.createElement("div");
+          div.className = cls;
+          div.textContent = text;
+          pane.appendChild(div);
+          pane.scrollTop = pane.scrollHeight;
+        });
+        mergedLines.push(`${ts} [TEST] ${text}`);
+      }
+
+      async function autoOpenSerialsForTest(clearBefore) {
+        clearTimeout(autoCloseTimer);
+        autoCloseTimer = null;
+        if (clearBefore) {
+          clearSerialLogs();
+        }
+        testOpenedSlots = { esp: serialConnected.esp, stm: serialConnected.stm };
+        if (!useLocalBridge) {
+          await refreshLocalPorts();
+        }
+        if (!useLocalBridge) return;
+
+        await refreshLocalPorts();
+        const espPort = el("selEspPort").value;
+        const stmPort = el("selStmPort").value;
+
+        let openedAny = false;
+        if (espPort && !serialConnected.esp) {
+          await connectSerial("esp");
+          autoOpenedSlots.esp = true;
+          testOpenedSlots.esp = true;
+          openedAny = true;
+        }
+        /* Chỉ tự mở STM32 khi có cổng riêng khác cổng ESP32 (tránh đụng cùng /dev/ttyUSB0) */
+        if (stmPort && (stmPort !== espPort) && !serialConnected.stm) {
+          await connectSerial("stm");
+          autoOpenedSlots.stm = true;
+          testOpenedSlots.stm = true;
+          openedAny = true;
+        }
+        if (openedAny) {
+          await sleepMs(180);
+        }
+      }
+
+      function autoCloseSerialsAfterTest(delayMs = 400) {
+        if (!el("cbAutoSerialGate").checked || !useLocalBridge) return;
+        clearTimeout(autoCloseTimer);
+        autoCloseTimer = setTimeout(async () => {
+          if (suiteRunning || singleTestActive) return;
+          let closedAny = false;
+          if (serialConnected.esp) {
+            await disconnectSerial("esp");
+            autoOpenedSlots.esp = false;
+            closedAny = true;
+          }
+          if (serialConnected.stm) {
+            await disconnectSerial("stm");
+            autoOpenedSlots.stm = false;
+            closedAny = true;
+          }
+          if (closedAny) {
+            appendTestBannerToBoth("🔒 ĐÃ TỰ ĐÓNG UART — KẾT QUẢ LOG ĐƯỢC GIỮ NGUYÊN (KHÔNG BỊ TRÔI)", "log-banner-lock");
+          }
+          testOpenedSlots = { esp: false, stm: false };
+        }, delayMs);
+      }
+
+      el("btnClearSerial").addEventListener("click", clearSerialLogs);
+
+      el("btnDownloadAllLog").addEventListener("click", () => {
+        const content = [
+          "========== NHÓM 9 — DUAL-MCU SMART SHARED LAUNDRY LOG ==========",
+          "--- BLE APP LOG ---",
+          ...rawLogLines,
+          "",
+          "--- DUAL SERIAL MERGED LOG (ESP32 + STM32) ---",
+          ...mergedLines,
+          ""
+        ].join("\n");
+        const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `nhom9-dual-mcu-full-log-${Date.now()}.txt`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
     })();
   </script>
 </body>

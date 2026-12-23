@@ -16,6 +16,7 @@ extern "C"
 /* SPI Master session timing and static queue settings */
 #define MASTER_CMD_QUEUE_DEPTH (4U)
 #define MASTER_SLAVE_RDY_TIMEOUT_MS (300U)
+#define MASTER_NORDY_FIXED_WAIT_MS (20U) /* Fixed inter-phase delay when SLAVE_RDY is disabled */
 #define MASTER_SPI_XFER_TIMEOUT_MS (50U)
 #define MASTER_MAX_RETRIES (2U) /* Up to 3 total attempts (1 initial + 2 retries) */
 #define MASTER_TX_BUF_SIZE (SPI_PROTO_MAX_FRAME_SIZE + 4U)
@@ -54,6 +55,10 @@ extern "C"
         uint8_t q_count;
         spi_parser_t parser;
 
+        /* Runtime SLAVE_RDY A/B demonstration mode (default: enabled, 0 ms delay) */
+        bool use_slave_rdy;
+        uint8_t slave_delay_ms;
+
         /* State used by local TEST fault-injection commands */
         bool crc_corrupted;
         bool idemp_second_pass;
@@ -64,6 +69,7 @@ extern "C"
         uint32_t burst_rtt_min;
         uint32_t burst_rtt_max;
         uint32_t burst_rtt_sum;
+        uint8_t flood_last_ovf;
     } master_session_t;
 
     master_status_t master_session_init(master_session_t *ctx);

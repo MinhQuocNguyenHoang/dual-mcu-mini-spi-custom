@@ -515,9 +515,35 @@ static void fb_flush_dirty_pages(void)
     s_oled_fb_synced = 1;
 }
 
+static uint8_t append_u8_ms(char *buf, uint8_t pos, uint8_t val)
+{
+    if (val >= 100U)
+    {
+        buf[pos++] = (char)('0' + (val / 100U));
+        buf[pos++] = (char)('0' + ((val / 10U) % 10U));
+        buf[pos++] = (char)('0' + (val % 10U));
+    }
+    else if (val >= 10U)
+    {
+        buf[pos++] = (char)('0' + (val / 10U));
+        buf[pos++] = (char)('0' + (val % 10U));
+    }
+    else
+    {
+        buf[pos++] = (char)('0' + val);
+    }
+    buf[pos++] = 'M';
+    buf[pos++] = 'S';
+    buf[pos]   = '\0';
+    return pos;
+}
+
 void hal_oled_render_laundry(const hal_oled_view_t *view)
 {
     uint8_t anim;
+    char    hdr[24];
+    uint8_t hlen = 0;
+    int16_t hx;
 
     if ((s_oled_present == 0) || (view == NULL))
     {
@@ -529,9 +555,38 @@ void hal_oled_render_laundry(const hal_oled_view_t *view)
 
     fb_clear();
 
-    /* Thanh tieu de dao mau (nen trang, chu den): LAUNDRY KTX - NHOM 9 */
+    /* Thanh tieu de dao mau (nen trang, chu den): hien ro che do SLAVE_RDY khi dang test A/B */
     fb_fill_rect(0, 0, OLED_WIDTH, 9, 1);
-    fb_draw_text(4, 1, "LAUNDRY KTX - NHOM 9", 0);
+    if ((view->spi_use_rdy != 0U) && (view->spi_busy_delay_ms == 0U))
+    {
+        fb_draw_text(4, 1, "LAUNDRY KTX - NHOM 9", 0);
+    }
+    else
+    {
+        if (view->spi_use_rdy != 0U)
+        {
+            const char *p = "RDY:ON  BUSY:";
+            while (*p != '\0')
+            {
+                hdr[hlen++] = *p++;
+            }
+        }
+        else
+        {
+            const char *p = "RDY:OFF BUSY:";
+            while (*p != '\0')
+            {
+                hdr[hlen++] = *p++;
+            }
+        }
+        hlen = append_u8_ms(hdr, hlen, view->spi_busy_delay_ms);
+        hx   = (int16_t)((OLED_WIDTH - (int16_t)(hlen * 6U)) / 2);
+        if (hx < 1)
+        {
+            hx = 1;
+        }
+        fb_draw_text(hx, 1, hdr, 0);
+    }
 
     /* Vach ngan doc giua M1 va M2 */
     fb_vline(63, 9, 55, 1);

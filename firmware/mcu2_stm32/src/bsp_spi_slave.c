@@ -42,6 +42,7 @@ static void spi1_init(void)
     SPI1->CR2 = SPI_CR2_RXNEIE | SPI_CR2_ERRIE; /*TXEIE chỉ bật khi có khung để gửi*/
     NVIC_SetPriority(SPI1_IRQn, 1);
     NVIC_EnableIRQ(SPI1_IRQn);
+    SPI1->DR = 0xFF; /* Tránh đẩy byte rác 0x00 nếu Master đọc sớm trước khi có TX frame */
     SPI1->CR1 |= SPI_CR1_SPE; /*bật SPI sau cùng*/
 }
 static void exti4_init(void)
@@ -111,11 +112,28 @@ uint32_t bsp_spi_slave_rx_overflow(void)
 {
     return spi_rx_overflow_count;
 }
+void bsp_spi_slave_rx_overflow_reset(void)
+{
+    __disable_irq();
+    spi_rx_overflow_count = 0;
+    __enable_irq();
+}
 static void rx_byte(uint8_t data)
 {
     if (byte_idx == 0)
     {
         read_phase = (data == 0xFF) ? 1 : 0; /*byte đầu 0xFF = pha Read, còn lại = pha Write*/
+        if (!read_phase)
+        {
+            /* Bat dau pha Write moi -> huy khung phan hoi cu & ha SLAVE_RDY ngay de tranh ket PB0=HIGH */
+            SPI1->CR2 &= ~SPI_CR2_TXEIE;
+            tx_idx = BSP_SPI_FRAME_LEN;
+            if (SPI1->SR & SPI_SR_TXE)
+            {
+                SPI1->DR = 0xFF;
+            }
+            bsp_slave_rdy_set(0);
+        }
     }
     if (byte_idx < 255)
     {
@@ -166,6 +184,10 @@ void EXTI4_IRQHandler(void)
     {
         SPI1->CR2 &= ~SPI_CR2_TXEIE; /*xong pha Read*/
         tx_idx = BSP_SPI_FRAME_LEN;
+        if (SPI1->SR & SPI_SR_TXE)
+        {
+            SPI1->DR = 0xFF; /* Dat lai byte rong de phat hien doc som khi khong dung SLAVE_RDY */
+        }
         bsp_slave_rdy_set(0);
     }
     byte_idx = 0;

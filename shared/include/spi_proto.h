@@ -37,7 +37,9 @@ typedef enum {
     CMD_CANCEL   = 0x04U,
     CMD_START    = 0x05U,
     CMD_EXTEND   = 0x06U,
-    CMD_RESET    = 0x07U
+    CMD_RESET    = 0x07U,
+    CMD_SET_MODE = 0x08U,
+    CMD_ECHO     = 0x09U
 } spi_cmd_t;
 
 typedef enum {
