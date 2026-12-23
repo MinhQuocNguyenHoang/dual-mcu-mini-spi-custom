@@ -24,3 +24,7 @@ firmware/mcu1_esp32/sdkconfig.old
 *.swp
 .DS_Store
 Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
