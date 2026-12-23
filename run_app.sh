@@ -38,7 +38,7 @@ while is_port_busy "${PORT}"; do
     PORT=$((PORT + 1))
 done
 
-URL="http://localhost:${PORT}"
+URL="http://localhost:${PORT}/?v=$(date +%s)"
 
 cleanup() {
     trap - INT TERM EXIT

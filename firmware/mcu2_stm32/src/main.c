@@ -152,7 +152,14 @@ static void log_spi_transaction(uint32_t now_ms,
         log_u32(flen);
         bsp_uart_log_send_string("B) ");
         log_hex_buf(resp, flen);
-        bsp_uart_log_send_string(" | PB0(SLAVE_RDY)=HIGH | OK=");
+        if ((g_laundry_ctx.spi_use_rdy != 0U) || (rcmd == (uint8_t)CMD_SET_MODE))
+        {
+            bsp_uart_log_send_string(" | RDY=HIGH | OK=");
+        }
+        else
+        {
+            bsp_uart_log_send_string(" | NO_RDY | OK=");
+        }
         log_u32(g_slave_handler.rx_ok);
         bsp_uart_log_send_string(" ERR=");
         log_u32(g_slave_handler.rx_err);
@@ -347,11 +354,7 @@ static void app_poll_once(void)
         {
             log_spi_transaction(now_ms, rx_raw, rx_len, tx_loaded, prev_ok, prev_err, prev_has_seq);
         }
-        else
-        {
-            log_prefix(now_ms, "SLAVE_RDY");
-            bsp_uart_log_send_string("Phase 2 Read done (EXTI4 CS_RISE) -> PB0=LOW\r\n");
-        }
+        /* rx_len == 0 la Pha 2 Master doc 0xFF (EXTI4 tu keo PB0=LOW trong ISR): bo log de console sach */
     }
 
     for (i = 0; i < LAUNDRY_MACHINE_COUNT; i++)

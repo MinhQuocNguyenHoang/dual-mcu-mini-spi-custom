@@ -247,25 +247,147 @@ SLOTS = {
 }
 
 
-def scan_serial_ports() -> list[dict]:
-    out = []
+def _read_sysfs_usb_info(dev_path: str) -> tuple[str, str, str]:
+    """Read Linux sysfs USB idVendor, idProduct, product string for /dev/ttyUSB* or /dev/ttyACM*."""
+    tty_name = os.path.basename(dev_path)
+    base = f"/sys/class/tty/{tty_name}/device"
+    vid = pid = prod = ""
+    for rel in ("..", "../.."):
+        d = os.path.realpath(os.path.join(base, rel))
+        vf = os.path.join(d, "idVendor")
+        if os.path.isfile(vf):
+            try:
+                vid = open(vf, "r", encoding="utf-8", errors="ignore").read().strip().lower()
+            except Exception:
+                pass
+            for fname, target in (("idProduct", "pid"), ("product", "prod")):
+                fp = os.path.join(d, fname)
+                if os.path.isfile(fp):
+                    try:
+                        val = open(fp, "r", encoding="utf-8", errors="ignore").read().strip()
+                        if target == "pid":
+                            pid = val.lower()
+                        else:
+                            prod = val
+                    except Exception:
+                        pass
+            break
+    return vid, pid, prod
+
+
+def _classify_port(dev: str, desc: str, hwid: str, vid_hex: str, mfg: str, prod: str) -> tuple[str, int, int]:
+    """Return (role_hint, esp_score, stm_score). ESP32 typically uses CP210x (VID 10c4)."""
+    blob = f"{dev} {desc} {hwid} {mfg} {prod}".lower()
+    vid = (vid_hex or "").lower()
+    esp_score = 0
+    stm_score = 0
+
+    # Strong ESP32 signatures: Silicon Labs CP210x (10c4) or Espressif native USB (303a)
+    if vid == "10c4" or "cp210" in blob or "silicon labs" in blob:
+        esp_score += 100
+    if vid == "303a" or "espressif" in blob or "esp32" in blob:
+        esp_score += 95
+
+    # Strong STM32 / USB-TTL signatures: ST-Link VCP (0483), CH340/CH341/CH9102 (1a86), FTDI (0403), PL2303 (067b)
+    if vid == "0483" or "stlink" in blob or "st-link" in blob or "stm32" in blob:
+        stm_score += 100
+    if "/dev/ttyacm" in blob:
+        stm_score += 75
+    if vid in ("1a86", "0403", "067b") or any(k in blob for k in ("ch340", "ch341", "ch910", "ftdi", "ft232", "pl2303", "prolific", "usb serial")):
+        stm_score += 65
+        if esp_score == 0:
+            esp_score += 20
+
+    # Gentle device-node tiebreakers
+    if "/dev/ttyusb" in blob:
+        esp_score += 25
+        stm_score += 10
+
+    if esp_score >= 80 and esp_score > stm_score:
+        return "esp", esp_score, stm_score
+    if stm_score >= 60 and stm_score > esp_score:
+        return "stm", esp_score, stm_score
+    return "", esp_score, stm_score
+
+
+def scan_serial_ports() -> tuple[list[dict], dict]:
+    raw_ports = []
     if list_ports is not None:
         for p in sorted(list_ports.comports(), key=lambda x: x.device):
             if p.device.startswith("/dev/ttyS") and (not p.vid and "n/a" in (p.hwid or "").lower()):
                 continue
-            out.append({
+            vid_hex = f"{p.vid:04x}" if p.vid else ""
+            pid_hex = f"{p.pid:04x}" if p.pid else ""
+            mfg = getattr(p, "manufacturer", "") or ""
+            prod = getattr(p, "product", "") or ""
+            if not vid_hex:
+                sv, sp, spr = _read_sysfs_usb_info(p.device)
+                vid_hex = vid_hex or sv
+                pid_hex = pid_hex or sp
+                prod = prod or spr
+            desc = p.description or prod or p.device
+            hwid = p.hwid or ""
+            role, esp_sc, stm_sc = _classify_port(p.device, desc, hwid, vid_hex, mfg, prod)
+            raw_ports.append({
                 "device": p.device,
-                "description": p.description or p.device,
+                "description": desc,
+                "vid": vid_hex,
+                "pid": pid_hex,
+                "role": role,
+                "_esp_score": esp_sc,
+                "_stm_score": stm_sc,
             })
-        return out
+    else:
+        for prefix in ("ttyUSB", "ttyACM"):
+            for name in sorted(os.listdir("/dev")):
+                if name.startswith(prefix):
+                    dev = f"/dev/{name}"
+                    vid_hex, pid_hex, prod = _read_sysfs_usb_info(dev)
+                    desc = prod or dev
+                    role, esp_sc, stm_sc = _classify_port(dev, desc, "", vid_hex, "", prod)
+                    raw_ports.append({
+                        "device": dev,
+                        "description": desc,
+                        "vid": vid_hex,
+                        "pid": pid_hex,
+                        "role": role,
+                        "_esp_score": esp_sc,
+                        "_stm_score": stm_sc,
+                    })
 
-    # Fallback scan without pyserial
-    for prefix in ("ttyUSB", "ttyACM"):
-        for name in sorted(os.listdir("/dev")):
-            if name.startswith(prefix):
-                dev = f"/dev/{name}"
-                out.append({"device": dev, "description": dev})
-    return out
+    # Choose best distinct ports for ESP32 (CP210x first) and STM32 (USB-TTL / ttyACM)
+    rec_esp = ""
+    rec_stm = ""
+    if raw_ports:
+        by_esp = sorted(raw_ports, key=lambda x: (-x["_esp_score"], x["device"]))
+        # Only assign to ESP if it looks like ESP or isn't exclusively STM32 when another exists
+        if by_esp[0]["_esp_score"] > 0 or len(raw_ports) == 1:
+            if by_esp[0]["role"] != "stm" or by_esp[0]["_esp_score"] >= by_esp[0]["_stm_score"]:
+                rec_esp = by_esp[0]["device"]
+
+        rem = [p for p in raw_ports if p["device"] != rec_esp]
+        if rem:
+            by_stm = sorted(rem, key=lambda x: (-x["_stm_score"], x["device"]))
+            rec_stm = by_stm[0]["device"]
+        elif not rec_esp:
+            by_stm = sorted(raw_ports, key=lambda x: (-x["_stm_score"], x["device"]))
+            rec_stm = by_stm[0]["device"]
+
+    out = []
+    for p in raw_ports:
+        role_out = p["role"]
+        if p["device"] == rec_esp:
+            role_out = "esp"
+        elif p["device"] == rec_stm:
+            role_out = "stm"
+        out.append({
+            "device": p["device"],
+            "description": p["description"],
+            "vid": p["vid"],
+            "pid": p["pid"],
+            "role": role_out,
+        })
+    return out, {"esp": rec_esp, "stm": rec_stm}
 
 
 class ReusableThreadingHTTPServer(ThreadingHTTPServer):
@@ -282,12 +404,18 @@ class AppHandler(SimpleHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+    def end_headers(self):
+        # Luon tat cache cho HTML/JS/CSS de moi lan sua giao dien/reload thay ngay lap tuc
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("Expires", "0")
+        super().end_headers()
+
     def _send_json(self, code: int, obj: dict) -> None:
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
-        self.send_header("Cache-Control", "no-store")
         self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(raw)
@@ -295,10 +423,12 @@ class AppHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         if parsed.path == "/api/serial/ports":
+            ports_list, recommended = scan_serial_ports()
             self._send_json(200, {
                 "ok": True,
                 "pyserial": True,
-                "ports": scan_serial_ports(),
+                "ports": ports_list,
+                "recommended": recommended,
                 "status": {k: v.status() for k, v in SLOTS.items()},
             })
             return
