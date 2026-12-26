@@ -1,0 +1,165 @@
+% =====================================================================
+% PHẦN III: HIỆN THỰC HÓA FIRMWARE VÀ ỨNG DỤNG NGƯỜI DÙNG
+% =====================================================================
+\section{Hiện thực hóa firmware và ứng dụng người dùng}
+\label{sec:implementation}
+
+\subsection{Thư viện lõi C99 dùng chung (\texttt{shared/})}
+
+Toàn bộ logic giao thức, bộ đệm vòng, bộ phân tích lệnh BLE và máy trạng thái máy giặt được đặt trong 6 mô-đun C99 thuần thuộc thư mục \texttt{shared/}, giao tiếp với ngoại vi thông qua các tập tin tiêu đề trong \texttt{hal/}. \lstref{lst:crc16} trình bày hàm tính mã \texttt{CRC-16/CCITT-FALSE} theo phương pháp dịch bit trích từ \texttt{shared/src/spi\_proto.c}, còn \lstref{lst:ringbuf} trình bày cơ chế ghi và đọc không dùng phép chia lấy dư trong \texttt{shared/src/ring\_buffer.c}.
+
+\begin{lstlisting}[language=C, caption={Hàm tính mã kiểm tra CRC-16/CCITT-FALSE theo từng bit trong \texttt{shared/src/spi\_proto.c}.}, label={lst:crc16}]
+static uint16_t crc16_update_byte(uint16_t crc, uint8_t data) {
+    crc = (uint16_t)(crc ^ ((uint16_t)data << 8));
+    for (uint8_t i = 0U; i < 8U; i++) {
+        if ((crc & 0x8000U) != 0U) {
+            crc = (uint16_t)(((uint32_t)crc << 1U) ^ 0x1021U);
+        } else {
+            crc = (uint16_t)((uint32_t)crc << 1U);
+        }
+    }
+    return crc;
+}
+
+uint16_t spi_proto_crc16(const uint8_t *buf, size_t len) {
+    uint16_t crc = 0xFFFFU;
+    if ((buf == NULL) || (len == 0U)) {
+        return 0xFFFFU;
+    }
+    for (size_t i = 0U; i < len; i++) {
+        crc = crc16_update_byte(crc, buf[i]);
+    }
+    return crc;
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=C, caption={Cơ chế kiểm tra đầy, ghi và đọc của bộ đệm vòng SPSC tĩnh trong \texttt{shared/src/ring\_buffer.c}.}, label={lst:ringbuf}]
+uint8_t ring_buffer_is_full(const RING_BUFFER *rb) {
+    if (rb == NULL) return 0;
+    uint16_t next_head = (rb->head + 1) & (rb->size - 1);
+    return (next_head == rb->tail) ? 1 : 0; (*@\textcolor{codecomment}{\ifPDFTeX\fontencoding{T5}\fi\rmfamily\itshape\selectfont /* Dung lượng hữu ích = size - 1 */}@*)
+}
+
+uint8_t ring_buffer_push(RING_BUFFER *rb, uint8_t data) {
+    if ((rb == NULL) || ring_buffer_is_full(rb)) return 0;
+    rb->buffer[rb->head] = data;
+    rb->head = (rb->head + 1) & (rb->size - 1);
+    return 1;
+}
+
+uint8_t ring_buffer_pop(RING_BUFFER *rb, uint8_t *data) {
+    if ((rb == NULL) || (data == NULL) || ring_buffer_is_empty(rb)) return 0;
+    *data = rb->buffer[rb->tail];
+    rb->tail = (rb->tail + 1) & (rb->size - 1);
+    return 1;
+}
+\end{lstlisting}
+
+\subsection{Firmware MCU1 -- ESP32-WROOM-32D (ESP-IDF v5.x)}
+
+Firmware MCU1 được xây dựng theo kiến trúc một tác vụ sở hữu duy nhất (\textit{Single-Owner Task}) trên nền FreeRTOS \cite{esp_idf_docs}. Tác vụ \texttt{app\_master\_task} (ngăn xếp 4096 bytes, độ ưu tiên 6, giám sát chống treo bằng TWDT chu kỳ 5 s) và hàng đợi IPC \texttt{s\_ble\_queue} (độ sâu 4 bản tin) đều được cấp phát tĩnh bằng \texttt{StaticTask\_t} và \texttt{StaticQueue\_t}. Cách tổ chức này loại bỏ hoàn toàn cấp phát động lúc chạy (\textit{Zero Runtime Malloc}) và loại trừ tranh chấp truy cập bus SPI mà không cần khóa Mutex.
+
+Khối NimBLE GATT (\texttt{ble\_gatt\_svc.c}) quảng bá tên \texttt{LAUNDRY\_BLE} và tự khởi động lại chế độ quảng bá ngay khi phiên kết nối bị ngắt. Khi điện thoại ghi lệnh vào Command Characteristic, hàm gọi lại chỉ sao chép chuỗi vào hàng đợi \texttt{s\_ble\_queue} và gửi thông báo tác vụ (\textit{Task Notification}) để giải phóng ngay luồng BLE. Khối VSPI Master (\texttt{esp32\_spi\_hal.c}) dùng \texttt{SPI3\_HOST} ở 250 kHz với vùng đệm \texttt{DMA\_ATTR} tĩnh (TX 48 bytes, RX 16 bytes) kết hợp cặp bộ đệm vòng TX/RX 128 bytes. Chân \texttt{CS (GPIO5)} được điều khiển thủ công để đảm bảo trễ thiết lập 60 $\mu$s, trong khi chân \texttt{SLAVE\_RDY (GPIO17)} bật điện trở kéo xuống nội và gắn ngắt cạnh lên đặt trong IRAM như ở \lstref{lst:esp_isr}.
+
+\begin{lstlisting}[language=C, caption={Trình phục vụ ngắt cạnh lên \texttt{SLAVE\_RDY} đặt trong IRAM trên ESP32 (\texttt{esp32\_spi\_hal.c}).}, label={lst:esp_isr}]
+static void IRAM_ATTR slave_rdy_isr_handler(void *arg) {
+    BaseType_t woken = pdFALSE;
+    (void)arg;
+    if (s_master_task != NULL) {
+        xTaskNotifyFromISR(s_master_task, s_evt_slave_rdy_bit, eSetBits, &woken);
+        if (woken == pdTRUE) {
+            portYIELD_FROM_ISR();
+        }
+    }
+}
+\end{lstlisting}
+
+\subsection{Firmware MCU2 -- STM32F103C8T6 Bare-metal (CMSIS)}
+
+MCU2 được lập trình 100\% ở mức thanh ghi CMSIS \cite{stm32_rm0008,stm32_pm0056} mà không sử dụng thư viện STM32 HAL nhằm tối ưu kích thước mã máy, kiểm soát chặt thời gian thực thi ngắt và đáp ứng tuyệt đối các ràng buộc không cấp phát động, không số thực dấu phẩy động và không gọi \texttt{printf}. Hệ thống xung nhịp sử dụng thạch anh ngoài HSE 8 MHz nhân bộ PLL $\times 9$ đạt 72 MHz, bộ định thời \texttt{SysTick} tạo nhịp 1 ms; mọi phép so sánh thời gian đều dùng hiệu số không dấu \texttt{(uint32\_t)(now\_ms - last\_ms) >= period} để tránh sai số khi bộ đếm 32-bit quay vòng.
+
+Luồng phối hợp giữa hai trình phục vụ ngắt \texttt{SPI1\_IRQHandler}, \texttt{EXTI4\_IRQHandler} (cùng mức ưu tiên NVIC = 1 nên không chen ngang lẫn nhau) và vòng lặp chính không chặn \texttt{main()} được trình bày chi tiết tại \figref{fig:stm32_isr_flow}, cùng mã nguồn xử lý ngắt SPI1 ở \lstref{lst:stm_isr}. Trong \texttt{SPI1\_IRQHandler}, nếu cờ lỗi tràn phần cứng \texttt{OVR} xuất hiện, firmware đọc tuần tự thanh ghi \texttt{SPI1->DR} rồi \texttt{SPI1->SR} đúng theo quy trình khuyến nghị của tài liệu RM0008 \cite{stm32_rm0008}.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth,height=0.38\textheight,keepaspectratio]{figures/diagrams/fig6_stm32_isr_flowchart.pdf}
+  \caption[Lưu đồ ngắt \texttt{SPI1\_IRQHandler}, \texttt{EXTI4} và vòng lặp \texttt{main()} STM32.]{Lưu đồ thuật toán phối hợp giữa ngắt \texttt{SPI1\_IRQHandler}, ngắt cạnh lên \texttt{EXTI4} và vòng lặp chính \texttt{main()} trên STM32F103C8T6.}
+  \label{fig:stm32_isr_flow}
+\end{figure}
+
+\begin{lstlisting}[language=C, caption={Trình phục vụ ngắt \texttt{SPI1\_IRQHandler} mức thanh ghi CMSIS trong \texttt{bsp\_spi\_slave.c}.}, label={lst:stm_isr}]
+void SPI1_IRQHandler(void) {
+    uint32_t sr = SPI1->SR;
+    if (sr & SPI_SR_OVR) {
+        (void)SPI1->DR; (*@\textcolor{codecomment}{\ifPDFTeX\fontencoding{T5}\fi\rmfamily\itshape\selectfont /* Xóa cờ OVR đúng trình tự RM0008: đọc DR rồi SR */}@*)
+        (void)SPI1->SR;
+        sr = SPI1->SR;
+    }
+    if (sr & SPI_SR_RXNE) {
+        rx_byte((uint8_t)SPI1->DR);
+    }
+    if ((sr & SPI_SR_TXE) && (SPI1->CR2 & SPI_CR2_TXEIE)) {
+        if (tx_idx < BSP_SPI_FRAME_LEN) {
+            SPI1->DR = tx_frame[tx_idx++];
+        } else {
+            SPI1->CR2 &= ~SPI_CR2_TXEIE;
+        }
+    }
+}
+\end{lstlisting}
+
+Tầng nghiệp vụ \texttt{laundry\_ctrl.c} vận hành độc lập hai máy trạng thái hữu hạn (FSM) cho \texttt{M1} và \texttt{M2} như thể hiện trong \figref{fig:laundry_fsm}. Mỗi máy có 4 trạng thái (\texttt{IDLE}, \texttt{BOOKED}, \texttt{WASHING}, \texttt{DONE}), nhận sự kiện đồng thời từ lệnh BLE qua SPI và từ 2 nút nhấn vật lý \texttt{SW1 (PA8)}, \texttt{SW2 (PB15)} được chống dội 50 ms (5 mẫu ổn định liên tiếp mỗi 10 ms) kèm thời gian khóa chống nhảy cóc 450 ms. Hai đèn LED RGB dương chung được quét luân phiên cố định 0,5 ms/kênh để tránh sụt áp khi dùng chung điện trở hạn dòng; màn hình OLED SSD1306 128$\times$64 vẽ hoạt ảnh 4 trạng thái bằng số nguyên (tần số khung sóng nước 4 FPS) với bộ đệm kép và chỉ ghi ra bus Soft-I2C các trang bị thay đổi. Cổng \texttt{USART1} (\texttt{PA9}, 115200 bps) dùng bộ đệm vòng TX 256 bytes và bộ định dạng số nguyên/Hex tự viết.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth,height=0.34\textheight,keepaspectratio]{figures/diagrams/fig5_laundry_fsm.pdf}
+  \caption[Máy trạng thái hữu hạn (FSM) điều khiển độc lập 2 máy giặt.]{Máy trạng thái hữu hạn (FSM) điều khiển độc lập từng máy giặt (\texttt{M1}, \texttt{M2}) cùng quy ước hiển thị LED RGB và màn hình OLED.}
+  \label{fig:laundry_fsm}
+\end{figure}
+
+\subsection{Đánh giá tài nguyên bộ nhớ (Flash/RAM Footprint)}
+
+Kết quả thống kê tài nguyên bộ nhớ đo trực tiếp sau khi biên dịch bằng công cụ \texttt{arm-none-eabi-size} (trên bản dựng STM32F103C8T6) và \texttt{idf.py size} (trên bản dựng ESP32-WROOM-32D) được trình bày trong \tabref{tab:mem_footprint}.
+
+\begin{table}[!htbp]
+\centering
+\caption[Thống kê tài nguyên Flash và RAM thực tế của hai vi điều khiển.]{Thống kê tài nguyên bộ nhớ Flash và RAM thực tế sau biên dịch của hai vi điều khiển.}
+\label{tab:mem_footprint}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{|L{3.2cm}|L{3.5cm}|C{2.4cm}|C{2.4cm}|Y|}
+\hline
+\rowcolor{tblhdr}
+\textbf{Vi điều khiển} & \textbf{Phân vùng bộ nhớ} & \textbf{Đã dùng} & \textbf{Tổng dung lượng} & \textbf{Tỷ lệ \& Ghi chú} \\
+\hline
+\multirow{2}{*}{STM32F103C8T6} & Flash (\texttt{.text} + \texttt{.data}) & 11.376 B & 65.536 B (64 KB) & 17,36\% (\texttt{text}=11.140 B, \texttt{data}=236 B) \\
+\cline{2-5}
+(Bare-metal CMSIS) & SRAM (\texttt{.data} + \texttt{.bss}) & 4.564 B & 20.480 B (20 KB) & 22,29\% (gồm double-buffer OLED, RB, không heap) \\
+\hline
+\multirow{3}{*}{ESP32-WROOM-32D} & Ảnh Flash tổng (\texttt{.bin}) & 477.684 B & 1.048.576 B (1 MB app) & 45,56\% (gồm NimBLE Stack, ESP-IDF v5.x) \\
+\cline{2-5}
+(ESP-IDF v5.x) & IRAM (\texttt{.text} + \texttt{.vectors}) & 98.535 B & 131.072 B (128 KB) & 75,18\% (bao gồm ISR đặt trong IRAM) \\
+\cline{2-5}
+ & DRAM tĩnh (\texttt{.data} + \texttt{.bss}) & 32.635 B & 124.580 B & 26,20\% (FreeRTOS \texttt{StaticTask} \& \texttt{StaticQueue}) \\
+\hline
+\end{tabularx}
+\end{table}
+
+Số liệu ở \tabref{tab:mem_footprint} cho thấy việc lập trình Bare-metal mức thanh ghi trên STM32F103C8T6 (64 KB Flash, 20 KB SRAM theo đặc tả phần cứng \cite{stm32_ds}) đạt hiệu suất tài nguyên rất gọn: toàn bộ firmware gồm trình điều khiển SPI1 ISR, bộ đệm vòng, giao thức CRC-16, FSM 2 máy giặt, font chữ và bộ đệm kép đồ họa OLED chỉ chiếm 17,36\% Flash và 22,29\% SRAM, dư địa rộng rãi cho việc mở rộng tính năng về sau.
+
+\subsection{Ứng dụng người dùng (Web BLE, Android BLE) và công cụ hỗ trợ}
+
+Phía người dùng gồm hai ứng dụng chính kết nối trực tiếp với thiết bị \texttt{LAUNDRY\_BLE}:
+\begin{itemize}
+  \item \textbf{Web BLE kèm Live SPI Frame Inspector (\texttt{app/web\_ble/}):} Khởi chạy bằng một lệnh \texttt{./run\_app.sh} qua cầu nối serial cục bộ \texttt{server.py}. Giao diện thực tế của ứng dụng khi vận hành trên trình duyệt được chụp trực tiếp ở \figref{fig:web_ble_ui}, cho phép chuyển nóng giữa \textbf{MODE 1 (CÓ \texttt{SLAVE\_RDY})} và \textbf{MODE 2 (KHÔNG \texttt{SLAVE\_RDY})}, điều khiển 2 máy giặt với màn hình mô phỏng OLED đồng bộ hai chiều, chạy bộ đối chứng 6 kịch bản và kiểm chứng CRC-16 trực tiếp trên Dual Serial Console. Ngoài ra, trang \texttt{visualizer.html} hỗ trợ trực quan hóa từng byte trên 5 đường dây SPI và vẽ biểu đồ tổng kết thực nghiệm từ log đo thật.
+  \item \textbf{Ứng dụng Android BLE (\texttt{app/android\_ble/}):} Đóng gói thành tệp cài đặt \texttt{.apk}, tự động đồng bộ trạng thái \texttt{STAT} mỗi 1,5 s, hỗ trợ đầy đủ 7 lệnh nghiệp vụ, 6 nút tiêm lỗi và bộ kiểm thử tự động 12 bước.
+  \item \textbf{Kịch bản biên dịch và nạp hợp nhất (\texttt{build.sh}):} Tự động dò chuỗi công cụ \texttt{ESP-IDF}, \texttt{arm-none-eabi-gcc} và công cụ nạp \texttt{STM32\_Programmer\_CLI} / \texttt{openocd} giúp biên dịch, đo dung lượng và nạp firmware đồng nhất trên nhiều máy tính.
+\end{itemize}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.90\textwidth,height=0.42\textheight,keepaspectratio]{figures/captures/fig_web_ble_ui.png}
+  \caption[Giao diện thực tế ứng dụng Web BLE quản lý 2 máy giặt thông minh.]{Ảnh chụp giao diện thực tế ứng dụng Web BLE quản lý 2 máy giặt thông minh và chọn chế độ bắt tay \texttt{SLAVE\_RDY} (\texttt{app/web\_ble/index.html}).}
+  \label{fig:web_ble_ui}
+\end{figure}

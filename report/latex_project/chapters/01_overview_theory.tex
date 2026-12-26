@@ -1,0 +1,79 @@
+% =====================================================================
+% PHẦN I: TỔNG QUAN ĐỀ TÀI VÀ CƠ SỞ LÝ THUYẾT
+% =====================================================================
+\section{Tổng quan đề tài và cơ sở lý thuyết}
+\label{sec:overview}
+
+\subsection{Đặt vấn đề và mục tiêu hệ thống}
+
+Tại các khu ký túc xá và chung cư dùng chung phòng giặt, người sử dụng thường gặp khó khăn khi không biết máy giặt nào đang trống, máy nào sắp hoàn tất chu trình hoặc liệu máy trống có bị người khác sử dụng trước khi mình kịp di chuyển tới hay không. Đồ án giải quyết bài toán này bằng cách xây dựng hệ thống quản lý 2 máy giặt dùng chung thông minh (\textit{Dual-MCU Smart Shared Laundry Manager}, phiên bản V3.1) dựa trên kiến trúc hai vi điều khiển độc lập.
+
+Người dùng kết nối không dây qua Bluetooth Low Energy (BLE) từ trình duyệt Web BLE, ứng dụng Android BLE hoặc công cụ Simplicity Connect đến thiết bị quảng bá tên \texttt{LAUNDRY\_BLE}. Thông qua kết nối này, người dùng có thể kiểm tra trạng thái và thời gian còn lại của hai máy giặt (\texttt{M1}, \texttt{M2}), đặt giữ chỗ trước (\texttt{BOOK}), hủy đặt (\texttt{CANCEL}), bắt đầu hoặc gia hạn chu trình giặt (\texttt{START}, \texttt{EXT}) và xác nhận lấy đồ (\texttt{RESET}). Mọi thay đổi trạng thái đều được đồng bộ hai chiều với hai nút nhấn vật lý, hai đèn LED RGB và màn hình OLED đặt tại vị trí máy giặt.
+
+Về mặt kỹ thuật môn học, mục tiêu trọng tâm của đồ án là thiết kế và kiểm chứng thực nghiệm một giao thức truyền thông SPI nhị phân tùy chỉnh điều khiển bằng ngắt (\textit{Interrupt-Driven Custom SPI Protocol}) kết hợp bộ đệm vòng tĩnh, mã kiểm tra lỗi \texttt{CRC-16/CCITT-FALSE}, cơ chế chống thực thi trùng lặp theo số thứ tự gói (\textit{Idempotency}) và đường bắt tay điều khiển luồng phần cứng \texttt{SLAVE\_RDY}.
+
+\subsection{Kiến trúc tổng thể hệ thống Dual-MCU}
+
+Hệ thống được phân tách thành bốn tầng chức năng độc lập như thể hiện trong \figref{fig:topology}. Tầng ứng dụng bao gồm các phần mềm phía người dùng giao tiếp BLE GATT. Tầng điều phối trên MCU1 (\textbf{ESP32-WROOM-32D}) đảm nhiệm kết nối không dây và đóng vai trò SPI Master. Tầng thời gian thực trên MCU2 (\textbf{STM32F103C8T6}, lập trình hoàn toàn Bare-metal ở mức thanh ghi CMSIS) đóng vai trò SPI Slave, vận hành máy trạng thái hai máy giặt và điều khiển trực tiếp toàn bộ ngoại vi hiển thị, nút nhấn. Tầng kiểm thử tự động hai cấp độ (Host C99/Python Golden-Model và HIL Dual-Console) thu thập dữ liệu khung Hex song song từ hai cổng nối tiếp để đối chiếu và xác minh.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth,height=0.36\textheight,keepaspectratio]{figures/diagrams/fig1_system_topology.pdf}
+  \caption{Sơ đồ kiến trúc tổng thể hệ thống Dual-MCU Smart Shared Laundry (V3.1).}
+  \label{fig:topology}
+\end{figure}
+
+Toàn bộ thư viện lõi xử lý giao thức và nghiệp vụ nằm trong thư mục \texttt{shared/} được viết bằng chuẩn C99 thuần, không phụ thuộc thư viện hãng sản xuất và được tách khỏi phần cứng qua lớp trừu tượng HAL (\textit{Link-Time Seam}). Nhờ đó, cùng một mã nguồn C99 được biên dịch trực tiếp cho cả ESP32, STM32 và trình biên dịch GCC trên máy tính phục vụ kiểm thử đơn vị. Các công nghệ và công cụ chính sử dụng trong hệ thống được tổng hợp ở \tabref{tab:techstack}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Tổng hợp công nghệ và công cụ sử dụng trong hệ thống Dual-MCU.}
+\label{tab:techstack}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{|L{3.5cm}|Y|}
+\hline
+\rowcolor{tblhdr}
+\textbf{Thành phần} & \textbf{Công nghệ và công cụ sử dụng} \\
+\hline
+Firmware MCU1 & ESP32-WROOM-32D, ESP-IDF v5.x \cite{esp_idf_docs}, NimBLE BLE Stack, VSPI (\texttt{SPI3\_HOST}) Master sử dụng DMA và \texttt{spi\_device\_queue\_trans}, FreeRTOS cấp phát tĩnh (\texttt{StaticTask} và \texttt{StaticQueue}). \\
+\hline
+Firmware MCU2 & STM32F103C8T6 chạy ở 72 MHz, Bare-metal C99 mức thanh ghi CMSIS \cite{stm32_rm0008,stm32_pm0056}, trình biên dịch \texttt{arm-none-eabi-gcc}, không sử dụng \texttt{malloc}, số thực dấu phẩy động và \texttt{printf}. \\
+\hline
+Ngoại vi và hiển thị & 2 LED RGB Common Anode (quét luân phiên 0,5 ms/kênh), 2 nút bấm Pull-Up nội (\texttt{SW1=PA8}, \texttt{SW2=PB15}), màn hình OLED 0,96 inch SSD1306 128$\times$64 giao tiếp Soft-I2C (\texttt{PB6/PB7}) \cite{ssd1306_ds}. \\
+\hline
+Ứng dụng Client & Web BLE kèm bộ quan sát khung SPI trực tiếp (\texttt{app/web\_ble/}), ứng dụng Android BLE (\texttt{app/android\_ble/}) và Simplicity Connect. \\
+\hline
+Thư viện lõi C99 & 6 mô-đun dùng chung: \texttt{spi\_proto}, \texttt{ring\_buffer}, \texttt{ble\_cmd\_parser}, \texttt{master\_session}, \texttt{slave\_handler} và \texttt{laundry\_ctrl}. \\
+\hline
+Kiểm thử tự động & Host C99 Unit Test (\texttt{test\_core.c}), đối chiếu tính tay (\texttt{test\_wire\_calc.c}), Python Golden-Model (\texttt{spi\_golden\_test.py}, \texttt{c\_bridge.c}) và HIL Runner (\texttt{hil\_test\_runner.py}). \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Cơ sở lý thuyết các chuẩn giao tiếp và cấu trúc dữ liệu}
+
+\subsubsection{Bluetooth Low Energy (BLE) và hồ sơ GATT}
+
+BLE hoạt động ở băng tần 2,4 GHz ISM (2400 đến 2483,5 MHz), chia thành 40 kênh vô tuyến gồm 3 kênh quảng bá (37, 38, 39) và 37 kênh dữ liệu nhảy tần thích nghi \cite{ble_core_spec}. Hệ thống sử dụng kiến trúc GATT giữa thiết bị trung tâm (Central là điện thoại hoặc máy tính) và thiết bị ngoại vi (Peripheral là ESP32 quảng bá tên \texttt{LAUNDRY\_BLE}). Dịch vụ GATT tùy chỉnh dùng mã UUID 128-bit \texttt{12340001-1234-1234-1234-123456789ABC} gồm hai đặc tính:
+\begin{itemize}
+  \item \textbf{Command Characteristic} (\texttt{12340002-...}, thuộc tính \textit{Write} và \textit{Write Without Response}): tiếp nhận chuỗi lệnh UTF-8 có độ dài tối đa 32 bytes từ ứng dụng điều khiển.
+  \item \textbf{Status Characteristic} (\texttt{12340003-...}, thuộc tính \textit{Read} và \textit{Notify}): gửi tức thời chuỗi trạng thái máy giặt hoặc kết quả kiểm thử từ MCU1 về ứng dụng sau khi nhận phản hồi từ MCU2.
+\end{itemize}
+
+\subsubsection{Giao tiếp SPI Mode 0 điều khiển bằng ngắt}
+
+SPI là chuẩn truyền thông nối tiếp đồng bộ, song công toàn phần giữa một thiết bị chủ (Master) và thiết bị tớ (Slave) qua 4 đường tín hiệu: xung nhịp \texttt{SCK}, dữ liệu ra chủ \texttt{MOSI}, dữ liệu vào chủ \texttt{MISO} và chọn chip \texttt{CS/NSS} tích cực mức thấp \cite{stm32_rm0008}. Đồ án cấu hình \textbf{SPI Mode 0} ($\text{CPOL} = 0$, $\text{CPHA} = 0$: xung nhịp rỗi ở mức thấp, dữ liệu được lấy mẫu tại cạnh lên đầu tiên), khung truyền 8-bit, thứ tự bit cao trước (MSB First) với tần số xung nhịp 250 kHz.
+
+Thay vì dùng kỹ thuật thăm dò (\textit{polling}) dễ làm mất byte khi MCU2 phải đồng thời cập nhật màn hình OLED và quét nút nhấn, toàn bộ quá trình thu phát SPI được điều khiển bằng ngắt. Trên STM32, ngắt \texttt{SPI1\_IRQn} phục vụ đồng thời các cờ \texttt{RXNE}, \texttt{TXE}, \texttt{OVR}, kết hợp ngắt ngoài \texttt{EXTI4} cạnh lên trên chân \texttt{PA4} (\texttt{CS}) để phát hiện điểm kết thúc từng pha. Trên ESP32, bộ điều khiển DMA của VSPI thực hiện giao dịch không chặn, kết hợp ngắt ngoài cạnh lên trên chân \texttt{GPIO17} để nhận báo sẵn sàng từ Slave.
+
+\subsubsection{Bộ đệm vòng tĩnh (Static SPSC Circular Buffer)}
+
+Nhằm tách biệt miền thời gian thực trong trình phục vụ ngắt (ISR) khỏi vòng lặp xử lý chính \texttt{main()}, hệ thống tự cài đặt bộ đệm vòng tĩnh theo mô hình một luồng ghi và một luồng đọc (SPSC) trong tệp \texttt{shared/src/ring\_buffer.c}. Kích thước mảng lưu trữ $N$ bắt buộc là lũy thừa của 2 (128 bytes cho SPI RX/TX và UART RX; 256 bytes cho UART TX) để phép quay vòng chỉ số thực hiện bằng toán tử bit \texttt{\& (size - 1)} thay cho phép chia lấy dư tốn nhiều chu kỳ CPU trên Cortex-M3.
+
+Do điều kiện kiểm tra đầy là \texttt{((head + 1) \& (size - 1)) == tail} để phân biệt trạng thái đầy và rỗng mà không cần biến đếm phụ, dung lượng lưu trữ hữu ích thực tế của bộ đệm kích thước $N$ là $N - 1$ bytes (cụ thể 127 bytes đối với mảng 128 bytes). Khi bộ đệm đầy, hàm \texttt{ring\_buffer\_push()} từ chối ghi đè dữ liệu cũ và trả về 0, cho phép lớp driver ghi nhận chính xác số byte tràn vào bộ đếm \texttt{spi\_rx\_overflow\_count}.
+
+\subsubsection{Kiểm tra toàn vẹn dữ liệu bằng CRC-16/CCITT-FALSE}
+
+Kế thừa nguyên lý đóng khung bản tin và phát hiện lỗi đường truyền từ bài báo \textit{UART: A Hardware Communication Protocol} của Analog Devices \cite{adi_uart}, nhóm chọn mã kiểm tra dư vòng \texttt{CRC-16/CCITT-FALSE} với đa thức sinh $G(x) = x^{16} + x^{12} + x^5 + 1$ (biểu diễn hexa \texttt{0x1021}), giá trị khởi tạo \texttt{0xFFFF}, không đảo bit vào/ra và không XOR cuối. Thuật toán được kiểm chứng bằng vector chuẩn \texttt{"123456789"} cho kết quả \texttt{0x29B1}. Mã CRC-16 phát hiện 100\% lỗi đơn bit, lỗi 2 bit, mọi chùm lỗi dài đến 16 bit và hơn 99,998\% lỗi ngẫu nhiên có độ dài lớn hơn.

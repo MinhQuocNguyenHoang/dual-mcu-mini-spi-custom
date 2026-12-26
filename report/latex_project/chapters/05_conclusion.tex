@@ -1,0 +1,28 @@
+% =====================================================================
+% PHẦN V: KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
+% =====================================================================
+\section{Kết luận và hướng phát triển}
+\label{sec:conclusion}
+
+\subsection{Kết quả đạt được}
+
+Nhóm 09 đã hoàn thành thiết kế, hiện thực hóa và kiểm thử hệ thống quản lý 2 máy giặt dùng chung thông minh theo kiến trúc Dual-MCU kết hợp ESP32-WROOM-32D và STM32F103C8T6 Bare-metal. Các kết quả định lượng chính đạt được bao gồm:
+\begin{itemize}
+  \item Xây dựng hoàn chỉnh giao thức SPI nhị phân 2 pha điều khiển bằng ngắt (\texttt{SPI1\_IRQHandler} kết hợp \texttt{EXTI4} và VSPI DMA), tích hợp bộ đệm vòng tĩnh SPSC (127 bytes hữu ích), kiểm tra toàn vẹn \texttt{CRC-16/CCITT-FALSE}, thử lại có chọn lọc, chống thực thi trùng lặp theo \texttt{SEQ} và tự đồng bộ khung khi có nhiễu.
+  \item Hiện thực hóa firmware STM32F103C8T6 100\% ở mức thanh ghi CMSIS với mức tiêu thụ tài nguyên gọn (11.376 bytes Flash chiếm 17,36\% và 4.564 bytes SRAM chiếm 22,29\%), vận hành đồng thời 2 máy trạng thái máy giặt, 2 LED RGB quét luân phiên, 2 nút nhấn chống dội và màn hình OLED SSD1306 128$\times$64.
+  \item Xác minh tự động 122/122 phép kiểm tra trên mô hình chuẩn đối chiếu mã C thật của hai vi điều khiển (0 lỗi, 0 cảnh báo biên dịch) và chứng minh thực nghiệm vai trò bắt tay phần cứng \texttt{SLAVE\_RDY}: tăng tốc 2,67 lần khi Slave rảnh (RTT trung bình giảm từ 24 ms xuống 9 ms, thấp nhất 1 ms), nâng độ tin cậy khi Slave bận 80 ms từ 50\% lên 100\%, và truyền toàn vẹn 775 bytes qua bộ đệm 128 bytes với 0 byte tràn (so với 617 bytes tràn khi tắt \texttt{SLAVE\_RDY}).
+  \item Hoàn thiện hệ sinh thái ứng dụng người dùng đồng bộ hai chiều gồm Web BLE kèm bộ quan sát khung SPI trực tiếp, ứng dụng Android BLE và bộ công cụ kiểm thử HIL Dual-Console.
+\end{itemize}
+
+\subsection{Hạn chế và hướng phát triển}
+
+Do giới hạn phạm vi đồ án môn học, phiên bản hiện tại vẫn còn hai hạn chế chính: (1) sử dụng bộ định thời \texttt{SysTick} và hai nút nhấn vật lý để mô phỏng chu trình hoạt động của máy giặt thay vì cảm biến dòng điện thực tế trên máy giặt công nghiệp; (2) mạch mẫu hiện hàn thủ công trên board đục lỗ (perfboard) kèm dây nối tín hiệu và cấp nguồn 5 V chéo từ ESP32 sang STM32, chưa tích hợp mạch bảo vệ ESD hoặc cách ly quang chống nhiễu điện từ (EMI) khi lắp đặt gần động cơ máy giặt thật. Trong các phiên bản tiếp theo, hệ thống có thể mở rộng theo ba hướng:
+\begin{enumerate}
+  \item Bổ sung cảm biến dòng điện không tiếp xúc (CT clamp) hoặc cảm biến rung nối vào bộ ADC của STM32 để tự động phát hiện trạng thái đang giặt và giặt xong của máy giặt thật.
+  \item Mở rộng số lượng máy giặt quản lý theo hằng số cấu hình \texttt{LAUNDRY\_MACHINE\_COUNT} kết hợp bộ mở rộng ngõ vào/ra I2C hoặc thanh ghi dịch.
+  \item Khai thác kết nối Wi-Fi tích hợp sẵn trên ESP32 để đẩy thông báo qua giao thức MQTT đến điện thoại khi người dùng rời khỏi phạm vi phủ sóng BLE.
+\end{enumerate}
+
+\vspace{0.2cm}
+\noindent\textbf{Kho lưu trữ mã nguồn dự án:}\\
+{\small\url{https://github.com/MinhQuocNguyenHoang/dual-mcu-mini-spi-custom.git}}

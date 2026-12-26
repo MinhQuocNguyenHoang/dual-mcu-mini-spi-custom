@@ -1,0 +1,247 @@
+% =====================================================================
+% PHẦN II: THIẾT KẾ PHẦN CỨNG VÀ GIAO THỨC SPI NHỊ PHÂN V3.1
+% =====================================================================
+\section{Thiết kế phần cứng và giao thức SPI nhị phân V3.1}
+\label{sec:hw_protocol}
+
+\subsection{Danh sách linh kiện, quy tắc an toàn nguồn và sơ đồ đấu chân}
+
+Toàn bộ hệ thống vận hành ở mức logic 3,3 V và dùng chung đường Mass (\texttt{GND}). Để đơn giản hóa cấp nguồn khi thực nghiệm với một cáp USB, nguồn 5 V được lấy từ chân \texttt{VIN/5V} của ESP32-WROOM-32D cấp sang chân \texttt{5V} (đầu vào mạch ổn áp LDO 3,3 V) của bo mạch STM32F103C8T6. Danh sách linh kiện (BOM) được liệt kê trong \tabref{tab:bom} và chi tiết kết nối từng chân tín hiệu được trình bày trong \tabref{tab:pinout}.
+
+Trong quá trình lắp ráp và nạp chương trình, hệ thống tuân thủ bốn quy tắc an toàn nguồn bắt buộc: (1) không nối chập hai chân 3,3 V giữa ESP32 và STM32 để tránh xung đột hai mạch ổn áp LDO; (2) khi nạp STM32 qua ST-Link V2 trong lúc ESP32 đang cấp nguồn, chỉ nối 3 dây \texttt{SWDIO}, \texttt{SWCLK}, \texttt{GND} và bỏ dây 3,3 V; (3) khi gắn mạch USB-TTL thu log Console 2, chỉ nối \texttt{PA9} vào \texttt{RXD} và nối chung \texttt{GND}, không nối chân \texttt{VCC}; (4) giữ chiều dài 5 dây SPI (\texttt{SCK}, \texttt{MOSI}, \texttt{MISO}, \texttt{CS}, \texttt{SLAVE\_RDY}) không vượt quá 15 cm nhằm giảm nhiễu cảm ứng và điện dung ký sinh.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{xltabular}{\textwidth}{|C{0.85cm}|L{4.7cm}|C{0.9cm}|Y|}
+\caption{Danh sách linh kiện phần cứng (BOM).}\label{tab:bom} \\
+\hline
+\rowcolor{tblhdr}
+\textbf{STT} & \textbf{Linh kiện} & \textbf{SL} & \textbf{Vai trò và ghi chú kỹ thuật} \\
+\hline
+\endfirsthead
+\multicolumn{4}{c}{\footnotesize\textit{(Tiếp theo \tablename~\thetable)}} \\
+\hline
+\rowcolor{tblhdr}
+\textbf{STT} & \textbf{Linh kiện} & \textbf{SL} & \textbf{Vai trò và ghi chú kỹ thuật} \\
+\hline
+\endhead
+\hline
+\multicolumn{4}{r}{\scriptsize\textit{(Xem tiếp trang sau)}} \\
+\endfoot
+\hline
+\endlastfoot
+1 & ESP32-WROOM-32D DevKit v1 kèm cáp USB & 1 & MCU1: BLE \texttt{LAUNDRY\_BLE}, SPI Master, Console 1 và nguồn 5 V chung. \\
+\hline
+2 & STM32F103C8T6 (Blue Pill / WeAct Studio) & 1 & MCU2: SPI1 Slave, FSM 2 máy giặt, OLED, Console 2 và LED nhịp tim \texttt{PB2}. \\
+\hline
+3 & Mạch nạp ST-Link V2 & 1 & Nạp và gỡ lỗi SWD qua \texttt{PA13/PA14} (chỉ nối 3 dây, bỏ 3,3 V). \\
+\hline
+4 & LED RGB 4 chân (Common Anode) & 2 & Hiển thị 4 trạng thái cho Máy 1 và Máy 2 theo logic Active-Low. \\
+\hline
+5 & Điện trở hạn dòng 220 $\Omega$ -- 330 $\Omega$ & 2--6 & Hạn dòng cho 2 LED RGB (firmware hỗ trợ quét luân phiên 0,5 ms/kênh). \\
+\hline
+6 & Nút bấm Tactile Switch & 2 & \texttt{SW1 (PA8)} và \texttt{SW2 (PB15)} dùng điện trở kéo lên nội, nhấn kéo về GND. \\
+\hline
+7 & Màn hình OLED 0,96 inch SSD1306 I2C & 1 & Độ phân giải 128$\times$64, địa chỉ \texttt{0x3C}, nguồn 3,3 V, nối \texttt{PB6/PB7}. \\
+\hline
+8 & Mạch chuyển đổi USB-TTL (3,3 V) & 1 & Thu log Console 2 từ \texttt{PA9 (USART1\_TX)} ở tốc độ 115200 bps. \\
+\hline
+9 & Breadboard và bộ dây jumper & 1 bộ & Đấu nối mức logic 3,3 V, giữ 5 dây SPI ngắn $\le 15\text{ cm}$. \\
+\end{xltabular}
+\endgroup
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{xltabular}{\textwidth}{|L{2.4cm}|L{2.4cm}|L{4.3cm}|Y|}
+\caption[Bảng đấu nối chân chi tiết giữa ESP32, STM32 và ngoại vi.]{Bảng đấu nối chân chi tiết giữa MCU1 (ESP32), MCU2 (STM32) và các ngoại vi.}\label{tab:pinout} \\
+\hline
+\rowcolor{tblhdr}
+\textbf{Nhóm tín hiệu} & \textbf{MCU1 (ESP32)} & \textbf{MCU2 (STM32F103C8T6)} & \textbf{Chiều và cấu hình chi tiết} \\
+\hline
+\endfirsthead
+\multicolumn{4}{c}{\footnotesize\textit{(Tiếp theo \tablename~\thetable)}} \\
+\hline
+\rowcolor{tblhdr}
+\textbf{Nhóm tín hiệu} & \textbf{MCU1 (ESP32)} & \textbf{MCU2 (STM32F103C8T6)} & \textbf{Chiều và cấu hình chi tiết} \\
+\hline
+\endhead
+\hline
+\multicolumn{4}{r}{\scriptsize\textit{(Xem tiếp trang sau)}} \\
+\endfoot
+\hline
+\endlastfoot
+SPI SCK & \texttt{GPIO18} (SPI3) & \texttt{PA5} (\texttt{SPI1\_SCK}) & Master sang Slave, Mode 0, 250 kHz, STM32 Input Floating. \\
+\hline
+SPI MOSI & \texttt{GPIO23} (SPI3) & \texttt{PA7} (\texttt{SPI1\_MOSI}) & Master sang Slave, STM32 Input Floating. \\
+\hline
+SPI MISO & \texttt{GPIO19} (SPI3) & \texttt{PA6} (\texttt{SPI1\_MISO}) & Slave sang Master, STM32 AF Push-Pull 50 MHz. \\
+\hline
+SPI CS / NSS & \texttt{GPIO5} (Output) & \texttt{PA4} (\texttt{SPI1\_NSS + EXTI4}) & Active-Low, trễ thiết lập 60 $\mu$s, STM32 Input Pull-Up. \\
+\hline
+SLAVE\_RDY & \texttt{GPIO17} (EXTI) & \texttt{PB0} (Output Push-Pull) & Slave sang Master, Active-High, ESP32 Pull-Down, khởi tạo mức LOW. \\
+\hline
+Nguồn và Mass & \texttt{VIN / 5V}, \texttt{GND} & \texttt{5V (LDO)}, \texttt{GND} & Cấp nguồn 5 V từ ESP32 sang STM32; nối chung GND toàn mạch. \\
+\hline
+Máy giặt 1 (M1) & Không nối & \texttt{PB12(R1), PB13(G1), PB14(B1), PA8(SW1)} & LED dương chung (Active-Low); \texttt{SW1} Pull-Up nội kéo về GND. \\
+\hline
+Máy giặt 2 (M2) & Không nối & \texttt{PB5(R2), PB8(G2), PB9(B2), PB15(SW2)} & LED dương chung (Active-Low); \texttt{SW2} Pull-Up nội kéo về GND. \\
+\hline
+OLED SSD1306 & Không nối & \texttt{PB6 (SCL), PB7 (SDA), 3.3V, GND} & Soft-I2C Open-Drain, địa chỉ \texttt{0x3C}, cấp nguồn 3,3 V từ STM32. \\
+\hline
+Dual Console & USB-UART0 & \texttt{PA9 (USART1\_TX)} sang USB-TTL \texttt{RXD} & 115200 bps, khung 8N1, nối chung GND (không nối \texttt{VCC}). \\
+\end{xltabular}
+\endgroup
+
+Mạch phần cứng hoàn chỉnh sau khi lắp ráp theo \tabref{tab:pinout} được minh họa tại \figref{fig:hw_real}.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth,height=0.38\textheight,keepaspectratio]{figures/captures/hw_circuit_real.jpg}
+  \caption{Ảnh chụp mạch phần cứng thực tế hệ thống Dual-MCU Smart Shared Laundry (ESP32-WROOM-32D, OLED SSD1306 hiển thị 2 máy giặt, STM32F103C8T6, 2 LED RGB, nút nhấn và mạch USB-TTL).}
+  \label{fig:hw_real}
+\end{figure}
+
+\subsection{Phân tích các lựa chọn thiết kế kỹ thuật}
+\label{sec:design_rationale}
+
+Trước khi chi tiết hóa cấu trúc khung truyền, bốn quyết định kiến trúc cốt lõi của hệ thống được cân nhắc dựa trên các ràng buộc phần cứng thực tế:
+\begin{enumerate}
+  \item \textbf{Tần số SPI 250 kHz trên dây jumper:} Ở 250 kHz, chu kỳ bit là 4 $\mu$s và chu kỳ byte là 32 $\mu$s, tương đương 2304 chu kỳ xung nhịp CPU trên STM32 (72 MHz). Khoảng thời gian này dư dả để trình phục vụ ngắt \texttt{SPI1\_IRQHandler} đọc \texttt{DR}, phân loại pha và đẩy vào bộ đệm vòng mà không xảy ra tràn phần cứng (\texttt{OVR}), đồng thời duy trì độ toàn vẹn tín hiệu ổn định trên breadboard và dây jumper mà không cần mạch đệm trở kháng.
+  \item \textbf{Mô hình giao dịch 2 pha kết hợp \texttt{SLAVE\_RDY}:} Trong SPI, Slave không thể tự phát xung nhịp \texttt{SCK} để trả kết quả. Nếu dùng truyền song công 1 pha, dữ liệu MISO nhận được ở giao dịch thứ $k$ thực chất là phản hồi của lệnh $k-1$, làm phức tạp việc đồng bộ lệnh và xử lý lỗi tức thời. Ngược lại, nếu dùng 2 pha nhưng chờ trễ cố định (\textit{Fixed-Delay}), Master sẽ lãng phí thời gian khi Slave rảnh và đọc sớm dữ liệu rác khi Slave đang bận cập nhật OLED hoặc xử lý tác vụ nặng. Đường tín hiệu phần cứng \texttt{SLAVE\_RDY} giải quyết triệt để cả hai nhược điểm này.
+  \item \textbf{Soft-I2C trên \texttt{PB6/PB7} thay cho Hardware I2C1:} Trên dòng STM32F103, bộ ngoại vi I2C phần cứng có một số lỗi silicon (errata) dễ kẹt cờ \texttt{BUSY} khi nhiễu bus hoặc khi bị ngắt ưu tiên cao chen ngang trong quá trình đọc cờ \texttt{ADDR/BTF}. Việc triển khai Soft-I2C cấu hình Open-Drain kết hợp cơ chế chỉ đẩy trang thay đổi (\textit{dirty-page flush}) giúp chủ động kiểm soát thời điểm truyền và tránh hoàn toàn nguy cơ treo bus.
+  \item \textbf{Tính CRC-16 theo từng bit thay cho bảng tra 512 bytes:} Trong \texttt{shared/src/spi\_proto.c}, thuật toán CRC-16 được cài đặt dạng dịch bit trực tiếp nhằm tiết kiệm 512 bytes bộ nhớ Flash trên STM32F103C8T6 (64 KB Flash). Với khung dài tối đa 39 bytes, phép tính bitwise trên Cortex-M3 72 MHz chỉ tốn chưa tới 20 $\mu$s, hoàn toàn không ảnh hưởng đến thời gian đáp ứng tổng thể.
+\end{enumerate}
+
+\subsection{Cấu trúc khung nhị phân, bảng mã lệnh và mã lỗi NACK}
+
+Mọi gói tin trao đổi trên bus SPI giữa ESP32 và STM32 tuân theo cấu trúc khung nhị phân thống nhất như trình bày ở \figref{fig:frame_layout}. Độ dài khung nằm trong khoảng từ 7 bytes (khi \texttt{LEN = 0}) đến 39 bytes (khi \texttt{LEN = 32}). Trường \texttt{VER\_TYPE} ghép 4 bit cao biểu diễn phiên bản giao thức (\texttt{VER = 0x1}) và 4 bit thấp biểu diễn loại khung (\texttt{0x1 = REQ}, \texttt{0x2 = ACK}, \texttt{0x3 = NACK}). Hai byte cuối chứa mã \texttt{CRC-16/CCITT-FALSE} theo thứ tự Big-Endian, tính trên toàn bộ vùng từ byte \texttt{SOF} đến hết byte cuối cùng của \texttt{PAYLOAD}.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth,height=0.33\textheight,keepaspectratio]{figures/diagrams/fig2_spi_frame_layout.pdf}
+  \caption[Cấu trúc khung nhị phân Custom SPI Protocol V3.1 và ví dụ \texttt{BOOK 1}.]{Cấu trúc khung nhị phân Custom SPI Protocol V3.1 kèm chỉ số byte offset, cấu trúc bit \texttt{VER\_TYPE} và hai ví dụ khung lệnh \texttt{BOOK 1}.}
+  \label{fig:frame_layout}
+\end{figure}
+
+Giao thức V3.1 định nghĩa 9 mã lệnh chia làm ba nhóm: quản trị kết nối (\texttt{PING}, \texttt{GET\_STAT}), điều khiển nghiệp vụ máy giặt (\texttt{BOOK}, \texttt{CANCEL}, \texttt{START}, \texttt{EXTEND}, \texttt{RESET}) và thực nghiệm kiểm chứng luồng phần cứng (\texttt{SET\_MODE}, \texttt{ECHO}). Chi tiết tải dữ liệu của từng lệnh được tổng hợp trong \tabref{tab:cmd_table}. Toàn bộ các khung phản hồi \texttt{ACK} và \texttt{NACK} đều có phần dữ liệu không vượt quá 6 bytes (tổng chiều dài khung tối đa 13 bytes), đảm bảo nằm gọn trong cửa sổ đọc cố định 16 bytes ở Pha 2; các vị trí dư được STM32 đệm bằng giá trị \texttt{0xFF}.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{xltabular}{\textwidth}{|C{1.35cm}|L{2.7cm}|L{4.1cm}|Y|}
+\caption[Bảng mã lệnh giao thức Custom SPI V3.1 (\texttt{0x01}--\texttt{0x09}).]{Bảng mã lệnh của giao thức Custom SPI Protocol V3.1 (\texttt{CMD 0x01} đến \texttt{0x09}).}\label{tab:cmd_table} \\
+\hline
+\rowcolor{tblhdr}
+\textbf{Mã CMD} & \textbf{Tên lệnh} & \textbf{REQ Payload} & \textbf{ACK Payload ($\le 6\text{ B}$, tổng $\le 13\text{ B}$)} \\
+\hline
+\endfirsthead
+\multicolumn{4}{c}{\footnotesize\textit{(Tiếp theo \tablename~\thetable)}} \\
+\hline
+\rowcolor{tblhdr}
+\textbf{Mã CMD} & \textbf{Tên lệnh} & \textbf{REQ Payload} & \textbf{ACK Payload ($\le 6\text{ B}$, tổng $\le 13\text{ B}$)} \\
+\hline
+\endhead
+\hline
+\multicolumn{4}{r}{\scriptsize\textit{(Xem tiếp trang sau)}} \\
+\endfoot
+\hline
+\endlastfoot
+\texttt{0x01} & \texttt{CMD\_PING} & \texttt{LEN = 0} & \texttt{LEN = 1}: \texttt{[0x55]} (byte xác nhận kết nối). \\
+\hline
+\texttt{0x02} & \texttt{CMD\_GET\_STAT} & \texttt{LEN = 0} & \texttt{LEN = 6}: \texttt{[m1\_st, m1\_sec, m2\_st, m2\_sec, rx\_ok, rx\_err]}. \\
+\hline
+\texttt{0x03} & \texttt{CMD\_BOOK} & \texttt{LEN = 1}: \texttt{[machine\_id]} (1 hoặc 2) & \texttt{LEN = 3}: \texttt{[machine\_id, state, rem\_sec]} (\texttt{BOOKED}, 30 s). \\
+\hline
+\texttt{0x04} & \texttt{CMD\_CANCEL} & \texttt{LEN = 1}: \texttt{[machine\_id]} & \texttt{LEN = 3}: \texttt{[machine\_id, state, rem\_sec]} (\texttt{IDLE}, 0 s). \\
+\hline
+\texttt{0x05} & \texttt{CMD\_START} & \texttt{LEN = 2}: \texttt{[id, dur\_sec]} (0 mặc định 15 s) & \texttt{LEN = 3}: \texttt{[machine\_id, state, rem\_sec]} (\texttt{WASHING}). \\
+\hline
+\texttt{0x06} & \texttt{CMD\_EXTEND} & \texttt{LEN = 2}: \texttt{[id, add\_sec]} (+10 s) & \texttt{LEN = 3}: \texttt{[machine\_id, state, rem\_sec]} (tối đa 240 s). \\
+\hline
+\texttt{0x07} & \texttt{CMD\_RESET} & \texttt{LEN = 1}: \texttt{[machine\_id]} & \texttt{LEN = 3}: \texttt{[machine\_id, state, rem\_sec]} (\texttt{IDLE}, 0 s). \\
+\hline
+\texttt{0x08} & \texttt{CMD\_SET\_MODE} & \texttt{LEN = 2}: \texttt{[use\_rdy, busy\_ms]} & \texttt{LEN = 2}: \texttt{[use\_rdy, busy\_delay\_ms]}. \\
+\hline
+\texttt{0x09} & \texttt{CMD\_ECHO} & \texttt{LEN = 1..32} (FLOOD: 24 B) & \texttt{LEN = 2}: \texttt{[echo\_len, rx\_overflow\_u8]}. \\
+\end{xltabular}
+\endgroup
+
+Khi khung yêu cầu không hợp lệ hoặc không thỏa mãn điều kiện trạng thái máy giặt, STM32 trả về khung \texttt{NACK} mang mã lỗi 1 byte theo \tabref{tab:nack_table}. Master căn cứ vào mã lỗi này để quyết định thực hiện thử lại có chọn lọc hay báo lỗi tức thời về ứng dụng BLE.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{xltabular}{\textwidth}{|C{1.25cm}|L{4.3cm}|Y|L{3.7cm}|}
+\caption[Bảng mã lỗi \texttt{NACK} và chính sách thử lại của Master (ESP32).]{Bảng mã lỗi \texttt{NACK} và chính sách thử lại có chọn lọc của Master (ESP32).}\label{tab:nack_table} \\
+\hline
+\rowcolor{tblhdr}
+\textbf{Mã lỗi} & \textbf{Tên hằng số} & \textbf{Ý nghĩa lỗi} & \textbf{Hành vi của ESP32} \\
+\hline
+\endfirsthead
+\multicolumn{4}{c}{\footnotesize\textit{(Tiếp theo \tablename~\thetable)}} \\
+\hline
+\rowcolor{tblhdr}
+\textbf{Mã lỗi} & \textbf{Tên hằng số} & \textbf{Ý nghĩa lỗi} & \textbf{Hành vi của ESP32} \\
+\hline
+\endhead
+\hline
+\multicolumn{4}{r}{\scriptsize\textit{(Xem tiếp trang sau)}} \\
+\endfoot
+\hline
+\endlastfoot
+\texttt{0x01} & \texttt{ERR\_CRC} & Sai mã kiểm tra CRC-16 trên đường truyền & Tự động thử lại (tối đa 2 lần, giữ nguyên \texttt{SEQ}) \\
+\hline
+\texttt{0x02} & \texttt{ERR\_UNSUPPORTED\_VER} & Phiên bản giao thức khác \texttt{0x01} & Không thử lại, báo lỗi ngay \\
+\hline
+\texttt{0x03} & \texttt{ERR\_UNKNOWN\_CMD} & Mã lệnh \texttt{CMD} không được hỗ trợ & Không thử lại, báo lỗi ngay \\
+\hline
+\texttt{0x04} & \texttt{ERR\_INVALID\_LEN} & Độ dài \texttt{PAYLOAD} không khớp mã lệnh & Không thử lại, báo lỗi ngay \\
+\hline
+\texttt{0x05} & \texttt{ERR\_OUT\_OF\_RANGE} & Mã máy ngoài 1..2 hoặc tổng giờ vượt 240 s & Không thử lại, báo lỗi ngay \\
+\hline
+\texttt{0x06} & \texttt{ERR\_BUSY} & Máy giặt đang ở trạng thái bận & Không thử lại, báo lỗi ngay \\
+\hline
+\texttt{0x07} & \texttt{ERR\_EXEC\_FAILED} & Chuyển đổi trạng thái không hợp lệ & Không thử lại, báo lỗi ngay \\
+\end{xltabular}
+\endgroup
+
+\subsection{Cơ chế giao dịch SPI 2 pha và biểu đồ định thời SLAVE\_RDY}
+
+Trình tự tương tác giữa ứng dụng BLE, hai vi điều khiển, ngoại vi hiển thị và cổng Console được biểu diễn trong biểu đồ tuần tự ở \figref{fig:spi_seq}, còn quan hệ thời gian giữa 5 đường tín hiệu vật lý được mô tả trong biểu đồ định thời ở \figref{fig:spi_timing}.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth,height=0.38\textheight,keepaspectratio]{figures/diagrams/fig3_spi_2phase_seq.pdf}
+  \caption[Biểu đồ tuần tự giao dịch SPI 2 pha và \texttt{SLAVE\_RDY} (\texttt{BOOK 1}).]{Biểu đồ tuần tự giao dịch SPI 2 pha và bắt tay phần cứng \texttt{SLAVE\_RDY} cho lệnh \texttt{BOOK 1}.}
+  \label{fig:spi_seq}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth,height=0.33\textheight,keepaspectratio]{figures/diagrams/fig4_spi_timing_diagram.pdf}
+  \caption[Biểu đồ định thời 5 tín hiệu SPI 2 pha và \texttt{SLAVE\_RDY}.]{Biểu đồ định thời 5 đường tín hiệu vật lý của giao dịch SPI 2 pha (Mode 0, 250 kHz, trễ thiết lập CS 60 $\mu$s và bắt tay \texttt{SLAVE\_RDY}).}
+  \label{fig:spi_timing}
+\end{figure}
+
+Một giao dịch hoàn chỉnh diễn ra qua ba bước nối tiếp:
+\begin{itemize}
+  \item \textbf{Pha 1 (Write Phase):} Master kéo \texttt{CS} xuống mức thấp, chờ 60 $\mu$s để bộ phần cứng NSS trên STM32 ổn định rồi phát khung \texttt{REQ} bắt đầu bằng byte \texttt{0xA5}. Vì byte đầu khác \texttt{0xFF}, trình phục vụ ngắt \texttt{SPI1\_IRQHandler} nhận diện đây là pha ghi và đẩy từng byte vào \texttt{rx\_rb}. Khi Master nhả \texttt{CS} lên mức cao, ngắt \texttt{EXTI4} đặt cờ \texttt{frame\_done = 1}.
+  \item \textbf{Xử lý nội bộ và bắt tay phần cứng:} Trong vòng lặp chính, STM32 lấy dữ liệu từ \texttt{rx\_rb}, kiểm tra \texttt{CRC-16}, phiên bản, bộ đệm chống trùng lặp theo \texttt{SEQ} và cập nhật máy trạng thái máy giặt, LED RGB cùng màn hình OLED. Sau khi dựng xong khung phản hồi 16 bytes, STM32 nạp trước byte đầu \texttt{0xA5} vào thanh ghi \texttt{SPI1->DR}, bật ngắt truyền \texttt{TXEIE} rồi kéo chân \texttt{PB0 (SLAVE\_RDY)} lên mức cao.
+  \item \textbf{Pha 2 (Read Phase):} Cạnh lên trên chân \texttt{GPIO17} kích hoạt ngắt ngoài đánh thức ngay tác vụ \texttt{app\_master\_task}. Master kéo \texttt{CS} xuống thấp (trễ 60 $\mu$s) và phát cố định 16 bytes giả \texttt{0xFF}. Do \texttt{MOSI[0] == 0xFF}, STM32 hiểu đây là pha đọc, không đưa dữ liệu vào \texttt{rx\_rb} mà lần lượt đẩy 16 bytes phản hồi ra chân \texttt{MISO}. Khi Master nhả \texttt{CS} lên mức cao, ngắt \texttt{EXTI4} hạ \texttt{PB0} về mức thấp và tắt \texttt{TXEIE}.
+\end{itemize}
+
+\subsection{Selective Retry, Idempotency theo SEQ, Resync và 6 lệnh tiêm lỗi}
+
+Để bảo đảm độ tin cậy trước nhiễu đường truyền, giao thức tích hợp ba cơ chế phục hồi tự động và bộ lệnh tiêm lỗi có thể kích hoạt trực tiếp từ điện thoại hoặc máy tính:
+\begin{itemize}
+  \item \textbf{Thử lại có chọn lọc (Selective Retry):} Master đặt giới hạn thời gian 50 ms cho mỗi pha SPI và 300 ms chờ cạnh lên \texttt{SLAVE\_RDY}, thực hiện thử lại tối đa 2 lần (tổng 3 lần truyền) với cùng chỉ số \texttt{SEQ}. Việc thử lại chỉ áp dụng cho lỗi vật lý hoặc đường truyền (hết thời gian chờ, sai \texttt{SOF}, khung hỏng, \texttt{NACK} mã \texttt{ERR\_CRC}) và bị tắt đối với các lỗi logic như \texttt{ERR\_BUSY} hay \texttt{ERR\_UNKNOWN\_CMD}.
+  \item \textbf{Chống thực thi trùng lặp (Idempotency theo SEQ):} Trong trường hợp STM32 đã thực thi lệnh \texttt{BOOK 1} thành công nhưng khung \texttt{ACK} trả về bị nhiễu khiến ESP32 gửi lại cùng số thứ tự \texttt{SEQ}, bộ xử lý \texttt{slave\_handler} đối chiếu cặp (\texttt{has\_last\_seq}, \texttt{last\_seq}) và phát lại nguyên khung \texttt{ACK} đã lưu trong vùng nhớ đệm (\texttt{last\_resp[16]}) thay vì thực thi lại và báo nhầm \texttt{ERR\_BUSY}.
+  \item \textbf{Tự đồng bộ khung (Resync):} Máy trạng thái phân tích khung ở trạng thái \texttt{PARSER\_ST\_WAIT\_SOF} tự động loại bỏ các byte nhiễu hoặc byte rảnh (\texttt{0x00}, \texttt{0xFF}) đứng trước cho đến khi gặp đúng byte đồng bộ \texttt{0xA5}.
+  \item \textbf{Bộ 6 lệnh tiêm lỗi và đối chứng luồng:} Bao gồm \texttt{TEST CRC} (đảo 1 bit cuối mã CRC ở lượt gửi đầu để kiểm chứng \texttt{NACK} và tự thử lại thành công), \texttt{TEST IDEMP <1|2>} (gửi trùng hai lần cùng \texttt{SEQ} lệnh \texttt{BOOK} để xác minh phát lại từ cache), \texttt{TEST NOISE} (chèn 4 bytes rác \texttt{0x00 0xFF 0x12 0x34} trước khung \texttt{PING} hợp lệ), \texttt{TEST VER} (gửi phiên bản sai \texttt{0x02}), \texttt{TEST CMD} (gửi mã lệnh lạ \texttt{0x7F}), \texttt{TEST BURST <N>} (truyền liên tiếp $N$ gói \texttt{PING} đo độ trễ RTT), cùng cặp lệnh \texttt{MODE RDY/NORDY [0..200]} và \texttt{TEST FLOOD <N>} bơm lưu lượng lớn qua \texttt{CMD\_ECHO} nhằm định lượng vai trò điều khiển luồng ngược (\textit{Hardware Backpressure}) của chân \texttt{SLAVE\_RDY}.
+\end{itemize}

@@ -1,0 +1,33 @@
+% =====================================================================
+% DANH SÁCH PHÂN CÔNG NHIỆM VỤ (03 THÀNH VIÊN)
+% =====================================================================
+\phantomsection\addcontentsline{toc}{section}{DANH SÁCH PHÂN CÔNG NHIỆM VỤ}
+{\centering\fontsize{14}{18}\selectfont\bfseries DANH SÁCH PHÂN CÔNG NHIỆM VỤ\par}
+\vspace{0.15cm}
+
+Đồ án được thực hiện bởi Nhóm 09 gồm 03 thành viên theo mô hình phân chia quyền sở hữu mô-đun rõ ràng giữa MCU1 (ESP32), MCU2 (STM32 Bare-metal) và kiểm thử tự động hai cấp độ (Host và HIL), như trình bày trong \tabref{tab:phancong}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Phân công nhiệm vụ các thành viên Nhóm 09.}
+\label{tab:phancong}
+\footnotesize
+\setstretch{1.08}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabularx}{\textwidth}{|C{0.8cm}|C{1.85cm}|L{3.2cm}|Y|}
+\hline
+\rowcolor{tblhdr}
+\textbf{STT} & \textbf{MSSV} & \textbf{Họ và tên} & \textbf{Vai trò và phạm vi phụ trách} \\
+\hline
+1 & 23207099 & Nguyễn Hoàng Minh Quốc &
+  \textbf{MCU1 (ESP32-WROOM-32D) \& Tích hợp:} Thiết kế lõi \texttt{spi\_proto}, \texttt{ble\_cmd\_parser}, \texttt{master\_session}; lập trình ESP-IDF v5.x (NimBLE GATT \texttt{LAUNDRY\_BLE}, VSPI Master DMA, EXTI \texttt{SLAVE\_RDY}, FreeRTOS StaticTask, Console 1); phát triển Web BLE kèm Live SPI Inspector và Android BLE. \\
+\hline
+2 & 23207109 & Phạm Mai Diệu Thảo &
+  \textbf{Kiểm thử (QA) \& Thực nghiệm đối chứng:} Xây dựng Host C99 Unit Test (\texttt{test\_core.c}), đối chiếu tính tay (\texttt{test\_wire\_calc.c}), Python Golden-Model (\texttt{spi\_golden\_test.py} + \texttt{c\_bridge.c}), HIL Dual-Console (\texttt{hil\_test\_runner.py}) và thực nghiệm đối chứng \texttt{MODE RDY/NORDY} kèm \texttt{TEST FLOOD}. \\
+\hline
+3 & 23207132 & Lê Khánh Linh &
+  \textbf{MCU2 (STM32F103C8T6 Bare-metal):} Xây dựng \texttt{ring\_buffer} SPSC tĩnh dùng chung, \texttt{slave\_handler} (CRC-16, Idempotency) và \texttt{laundry\_ctrl} (FSM 2 máy giặt); lập trình mức thanh ghi CMSIS (Clock 72 MHz, \texttt{SPI1} Slave ISR + \texttt{EXTI4}, 2 LED RGB mux, 2 nút nhấn chống dội, OLED SSD1306 Soft-I2C, \texttt{USART1} Console 2). \\
+\hline
+\end{tabularx}
+\end{table}

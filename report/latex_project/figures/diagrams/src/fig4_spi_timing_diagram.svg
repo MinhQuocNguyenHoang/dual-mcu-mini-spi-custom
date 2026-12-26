@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="412" viewBox="0 0 1140 412">
+  <defs>
+    <style>
+      .t-sans { font-family: "Liberation Sans", "DejaVu Sans", sans-serif; }
+      .t-serif { font-family: "Liberation Serif", "DejaVu Serif", serif; }
+      .t-mono { font-family: "JetBrainsMono NF", "Liberation Mono", monospace; }
+      .b-title { font-family: "Liberation Sans", sans-serif; font-weight: 700; fill: #0F172A; }
+      .b-sub { font-family: "Liberation Sans", sans-serif; font-weight: 400; fill: #334155; }
+      .b-mono { font-family: "JetBrainsMono NF", "Liberation Mono", monospace; font-weight: 600; fill: #0F172A; }
+      .lbl { font-family: "Liberation Sans", sans-serif; font-weight: 600; fill: #1E293B; }
+    </style>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1E293B"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1D4ED8"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#0F766E"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#B91C1C"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#B45309"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1140" height="412" fill="#FFFFFF"/>
+  
+  <!-- Background phase shading -->
+  <rect x="148" y="34" width="320" height="332" fill="#EFF6FF" fill-opacity="0.7"/>
+  <rect x="468" y="34" width="222" height="332" fill="#FFFBEB" fill-opacity="0.8"/>
+  <rect x="690" y="34" width="430" height="332" fill="#F0FDFA" fill-opacity="0.7"/>
+
+  <!-- Phase Header Labels -->
+  <text x="308" y="24" text-anchor="middle" class="b-title" font-size="12" fill="#1E40AF">PHA 1: SPI WRITE (REQ)</text>
+  <text x="579" y="24" text-anchor="middle" class="b-title" font-size="12" fill="#B45309">XỬ LÝ TRÊN STM32</text>
+  <text x="905" y="24" text-anchor="middle" class="b-title" font-size="12" fill="#0F766E">PHA 2: SPI READ (16 BYTES CỐ ĐỊNH)</text>
+
+  <!-- Vertical timing guides -->
+  <line x1="168" y1="34" x2="168" y2="366" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,3"/>
+  <line x1="214" y1="34" x2="214" y2="366" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,3"/>
+  <line x1="454" y1="34" x2="454" y2="366" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,3"/>
+  <line x1="654" y1="34" x2="654" y2="366" stroke="#B91C1C" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <line x1="708" y1="34" x2="708" y2="366" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,3"/>
+  <line x1="754" y1="34" x2="754" y2="366" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,3"/>
+  <line x1="1084" y1="34" x2="1084" y2="366" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,3"/>
+
+  <!-- Signal Labels on Left -->
+  <text x="136" y="74"  text-anchor="end" class="b-mono" font-size="12">CS (PA4)</text>
+  <text x="136" y="88"  text-anchor="end" class="b-sub"  font-size="9.5">Active-Low</text>
+
+  <text x="136" y="138" text-anchor="end" class="b-mono" font-size="12">SCK (PA5)</text>
+  <text x="136" y="152" text-anchor="end" class="b-sub"  font-size="9.5">250 kHz, M0</text>
+
+  <text x="136" y="202" text-anchor="end" class="b-mono" font-size="12">MOSI (PA7)</text>
+  <text x="136" y="216" text-anchor="end" class="b-sub"  font-size="9.5">ESP → STM</text>
+
+  <text x="136" y="266" text-anchor="end" class="b-mono" font-size="12">MISO (PA6)</text>
+  <text x="136" y="280" text-anchor="end" class="b-sub"  font-size="9.5">STM → ESP</text>
+
+  <text x="136" y="330" text-anchor="end" class="b-mono" font-size="12" fill="#B91C1C">SLAVE_RDY</text>
+  <text x="136" y="344" text-anchor="end" class="b-sub"  font-size="9.5" fill="#B91C1C">PB0 → G17</text>
+
+  <!-- 1. CS Waveform (HIGH=58, LOW=92) -->
+  <polyline points="148,58 168,58 168,92 454,92 454,58 708,58 708,92 1084,92 1084,58 1120,58"
+            fill="none" stroke="#1E293B" stroke-width="2.2"/>
+  <!-- 60us setup markers -->
+  <line x1="170" y1="103" x2="212" y2="103" stroke="#1D4ED8" stroke-width="1.3" marker-start="url(#arr-blue)" marker-end="url(#arr-blue)"/>
+  <text x="191" y="116" text-anchor="middle" class="b-mono" font-size="9.5" fill="#1D4ED8">60 µs</text>
+  <line x1="710" y1="103" x2="752" y2="103" stroke="#0F766E" stroke-width="1.3" marker-start="url(#arr-teal)" marker-end="url(#arr-teal)"/>
+  <text x="731" y="116" text-anchor="middle" class="b-mono" font-size="9.5" fill="#0F766E">60 µs</text>
+  <!-- EXTI4 rising edge labels -->
+  <text x="462" y="72" class="b-sub" font-size="9.5" fill="#B45309">EXTI4 ↑</text>
+  <text x="462" y="84" class="b-mono" font-size="9" fill="#B45309">done=1</text>
+  <text x="1088" y="72" class="b-sub" font-size="9.5" fill="#0F766E">EXTI4 ↑</text>
+  <text x="1088" y="84" class="b-mono" font-size="9" fill="#0F766E">PB0=0</text>
+
+  <!-- 2. SCK Waveform (Idle LOW=156, HIGH=128; Mode 0) -->
+  <polyline points="148,156 214,156
+    214,128 222,128 222,156 230,156 230,128 238,128 238,156 246,156 246,128 254,128 254,156 262,156 262,128 270,128 270,156 278,156
+    278,128 286,128 286,156 294,156 294,128 302,128 302,156 310,156 310,128 318,128 318,156 326,156 326,128 334,128 334,156 342,156
+    342,128 350,128 350,156 358,156 358,128 366,128 366,156 374,156 374,128 382,128 382,156 390,156 390,128 398,128 398,156 406,156
+    406,128 414,128 414,156 422,156 422,128 430,128 430,156 438,156 438,128 446,128 446,156
+    754,156
+    754,128 762,128 762,156 770,156 770,128 778,128 778,156 786,156 786,128 794,128 794,156 802,156 802,128 810,128 810,156 818,156
+    818,128 826,128 826,156 834,156 834,128 842,128 842,156 850,156 850,128 858,128 858,156 866,156 866,128 874,128 874,156 882,156
+    882,128 890,128 890,156 898,156 898,128 906,128 906,156 914,156 914,128 922,128 922,156 930,156 930,128 938,128 938,156 946,156
+    946,128 954,128 954,156 962,156 962,128 970,128 970,156 978,156 978,128 986,128 986,156 994,156 994,128 1002,128 1002,156 1010,156
+    1010,128 1018,128 1018,156 1026,156 1026,128 1034,128 1034,156 1042,156 1042,128 1050,128 1050,156 1058,156 1058,128 1066,128 1066,156 1076,156 1120,156"
+            fill="none" stroke="#1E40AF" stroke-width="1.6"/>
+  <text x="330" y="170" text-anchor="middle" class="b-sub" font-size="9.5">N × 8 xung SCK (256 µs cho 8B)</text>
+  <text x="915" y="170" text-anchor="middle" class="b-sub" font-size="9.5">16 × 8 = 128 xung SCK (512 µs)</text>
+
+  <!-- 3. MOSI Bus Data -->
+  <line x1="148" y1="205" x2="214" y2="205" stroke="#64748B" stroke-width="1.5"/>
+  <polygon points="214,205 222,188 264,188 272,205 264,222 222,222" fill="#DBEAFE" stroke="#1E40AF" stroke-width="1.5"/>
+  <text x="243" y="209" text-anchor="middle" class="b-mono" font-size="10.5" fill="#1E3A8A">0xA5</text>
+  <polygon points="272,205 280,188 386,188 394,205 386,222 280,222" fill="#FFFFFF" stroke="#1E40AF" stroke-width="1.5"/>
+  <text x="333" y="209" text-anchor="middle" class="b-mono" font-size="10">HDR + PAYLOAD</text>
+  <polygon points="394,205 402,188 442,188 450,205 442,222 402,222" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.5"/>
+  <text x="422" y="209" text-anchor="middle" class="b-mono" font-size="10" fill="#991B1B">CRC</text>
+  <line x1="450" y1="205" x2="754" y2="205" stroke="#64748B" stroke-width="1.5"/>
+  <polygon points="754,205 762,188 1068,188 1076,205 1068,222 762,222" fill="#F1F5F9" stroke="#475569" stroke-width="1.5"/>
+  <text x="915" y="209" text-anchor="middle" class="b-mono" font-size="10.5" fill="#475569">16 Bytes Dummy 0xFF (MOSI[0] == 0xFF → Pha Read)</text>
+  <line x1="1076" y1="205" x2="1120" y2="205" stroke="#64748B" stroke-width="1.5"/>
+
+  <!-- 4. MISO Bus Data -->
+  <line x1="148" y1="269" x2="214" y2="269" stroke="#64748B" stroke-width="1.5"/>
+  <polygon points="214,269 222,252 442,252 450,269 442,286 222,286" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="4,2"/>
+  <text x="332" y="273" text-anchor="middle" class="b-sub" font-size="10" fill="#64748B">Bỏ qua (Idle 0xFF)</text>
+  <line x1="450" y1="269" x2="754" y2="269" stroke="#64748B" stroke-width="1.5"/>
+  <polygon points="754,269 762,252 806,252 814,269 806,286 762,286" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.5"/>
+  <text x="784" y="273" text-anchor="middle" class="b-mono" font-size="10.5" fill="#115E59">0xA5</text>
+  <polygon points="814,269 822,252 940,252 948,269 940,286 822,286" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
+  <text x="881" y="273" text-anchor="middle" class="b-mono" font-size="10">ACK/NACK + CRC</text>
+  <polygon points="948,269 956,252 1068,252 1076,269 1068,286 956,286" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="4,2"/>
+  <text x="1012" y="273" text-anchor="middle" class="b-mono" font-size="10" fill="#64748B">0xFF Pad</text>
+  <line x1="1076" y1="269" x2="1120" y2="269" stroke="#64748B" stroke-width="1.5"/>
+
+  <!-- 5. SLAVE_RDY Waveform (LOW=348, HIGH=316) -->
+  <polyline points="148,348 654,348 654,316 1084,316 1084,348 1120,348"
+            fill="none" stroke="#B91C1C" stroke-width="2.4"/>
+  <!-- Annotations on SLAVE_RDY & Processing -->
+  <text x="556" y="330" text-anchor="middle" class="b-sub" font-size="10" fill="#92400E">CRC-16 + FSM +</text>
+  <text x="556" y="343" text-anchor="middle" class="b-sub" font-size="10" fill="#92400E">Preload 0xA5 → DR</text>
+  <text x="662" y="308" class="b-mono" font-size="9.5" fill="#B91C1C">EXTI Rising (GPIO17)</text>
+  <text x="895" y="336" text-anchor="middle" class="b-sub" font-size="10" fill="#991B1B">Giữ HIGH suốt Pha 2 cho đến cạnh lên CS</text>
+
+  <!-- Total RTT dimension bar at bottom -->
+  <line x1="168" y1="386" x2="1084" y2="386" stroke="#1E293B" stroke-width="1.5" marker-start="url(#arr-dark)" marker-end="url(#arr-dark)"/>
+  <rect x="440" y="375" width="372" height="22" fill="#FFFFFF"/>
+  <text x="626" y="390" text-anchor="middle" class="lbl" font-size="11">RTT đo thực tế: 1–13 ms (rảnh, avg 9 ms) | 81–85 ms (tải 80 ms)</text>
+
+</svg>

@@ -1,0 +1,20 @@
+% =====================================================================
+% MACRO TIỆN ÍCH CHO THAM CHIẾU VÀ KHUNG CHỜ ẢNH CHỤP MẠCH THẬT
+% =====================================================================
+\newcommand{\figref}[1]{Hình~\ref{#1}}
+\newcommand{\tabref}[1]{Bảng~\ref{#1}}
+\newcommand{\lstref}[1]{Đoạn mã~\ref{#1}}
+\newcommand{\secref}[1]{Mục~\ref{#1}}
+
+% Khung chờ gọn (3.4 cm) dành riêng cho các hình cần chụp từ board phần cứng thật
+% Khi chụp xong, chép ảnh vào figures/photos/ và thay lệnh này bằng \includegraphics
+\newcommand{\boardplaceholder}[2]{%
+  \fcolorbox{noteboxbd}{noteboxbg}{%
+    \begin{minipage}[c][3.4cm][c]{0.94\textwidth}
+      \centering
+      {\bfseries\small\color{noteboxbd} [CHỜ BỔ SUNG HÌNH ẢNH CHỤP TỪ MẠCH PHẦN CỨNG THẬT]}\\[5pt]
+      {\footnotesize\color{black!80} #1}\\[6pt]
+      {\scriptsize\sffamily\color{codekw} Thay thế: chép ảnh vào \texttt{figures/photos/\detokenize{#2}} và đổi thành \texttt{\textbackslash{}includegraphics[width=0.9\textbackslash{}textwidth]\{figures/photos/\detokenize{#2}\}}}
+    \end{minipage}%
+  }%
+}

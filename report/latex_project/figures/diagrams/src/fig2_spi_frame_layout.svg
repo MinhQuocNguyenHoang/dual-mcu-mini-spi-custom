@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1144" height="424" viewBox="0 0 1144 424">
+  <defs>
+    <style>
+      .t-sans { font-family: "Liberation Sans", "DejaVu Sans", sans-serif; }
+      .t-serif { font-family: "Liberation Serif", "DejaVu Serif", serif; }
+      .t-mono { font-family: "JetBrainsMono NF", "Liberation Mono", monospace; }
+      .b-title { font-family: "Liberation Sans", sans-serif; font-weight: 700; fill: #0F172A; }
+      .b-sub { font-family: "Liberation Sans", sans-serif; font-weight: 400; fill: #334155; }
+      .b-mono { font-family: "JetBrainsMono NF", "Liberation Mono", monospace; font-weight: 600; fill: #0F172A; }
+      .lbl { font-family: "Liberation Sans", sans-serif; font-weight: 600; fill: #1E293B; }
+    </style>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1E293B"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1D4ED8"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#0F766E"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#B91C1C"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#B45309"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1144" height="424" fill="#FFFFFF"/>
+  
+  <!-- Offset labels row -->
+  <text x="72"  y="22" text-anchor="middle" class="b-mono" font-size="10.5" fill="#64748B">Byte 0</text>
+  <text x="190" y="22" text-anchor="middle" class="b-mono" font-size="10.5" fill="#64748B">Byte 1</text>
+  <text x="314" y="22" text-anchor="middle" class="b-mono" font-size="10.5" fill="#64748B">Byte 2</text>
+  <text x="424" y="22" text-anchor="middle" class="b-mono" font-size="10.5" fill="#64748B">Byte 3</text>
+  <text x="534" y="22" text-anchor="middle" class="b-mono" font-size="10.5" fill="#64748B">Byte 4</text>
+  <text x="742" y="22" text-anchor="middle" class="b-mono" font-size="10.5" fill="#64748B">Byte 5 .. (4 + LEN)</text>
+  <text x="1008" y="22" text-anchor="middle" class="b-mono" font-size="10.5" fill="#B91C1C">Byte (5+LEN) .. (6+LEN)</text>
+
+  <!-- Packet boxes -->
+  <rect x="20"  y="30" width="104" height="106" rx="6" fill="#EFF6FF" stroke="#1E40AF" stroke-width="1.8"/>
+  <text x="72"  y="56" text-anchor="middle" class="b-title" font-size="13.5" fill="#1E40AF">SOF</text>
+  <text x="72"  y="78" text-anchor="middle" class="b-sub" font-size="11.5">1 Byte</text>
+  <text x="72"  y="108" text-anchor="middle" class="b-mono" font-size="12">0xA5</text>
+
+  <rect x="130" y="30" width="120" height="106" rx="6" fill="#EFF6FF" stroke="#1E40AF" stroke-width="1.8"/>
+  <text x="190" y="54" text-anchor="middle" class="b-title" font-size="13" fill="#1E40AF">VER_TYPE</text>
+  <text x="190" y="72" text-anchor="middle" class="b-sub" font-size="11">1 Byte</text>
+  <!-- Bitfield breakdown inside VER_TYPE -->
+  <rect x="138" y="82" width="52" height="44" rx="3" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.1"/>
+  <text x="164" y="99" text-anchor="middle" class="b-mono" font-size="9.5" fill="#475569">[7:4]</text>
+  <text x="164" y="116" text-anchor="middle" class="b-mono" font-size="10">VER=1</text>
+  <rect x="190" y="82" width="52" height="44" rx="3" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.1"/>
+  <text x="216" y="99" text-anchor="middle" class="b-mono" font-size="9.5" fill="#475569">[3:0]</text>
+  <text x="216" y="116" text-anchor="middle" class="b-mono" font-size="10">TYPE</text>
+
+  <rect x="256" y="30" width="116" height="106" rx="6" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.8"/>
+  <text x="314" y="56" text-anchor="middle" class="b-title" font-size="13.5" fill="#0F766E">SEQ</text>
+  <text x="314" y="78" text-anchor="middle" class="b-sub" font-size="11.5">1 Byte</text>
+  <text x="314" y="102" text-anchor="middle" class="b-mono" font-size="11">0..255</text>
+  <text x="314" y="120" text-anchor="middle" class="b-sub" font-size="10">Idempotency</text>
+
+  <rect x="378" y="30" width="92" height="106" rx="6" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.8"/>
+  <text x="424" y="56" text-anchor="middle" class="b-title" font-size="13.5" fill="#0F766E">CMD</text>
+  <text x="424" y="78" text-anchor="middle" class="b-sub" font-size="11.5">1 Byte</text>
+  <text x="424" y="108" text-anchor="middle" class="b-mono" font-size="11">0x01..0x09</text>
+
+  <rect x="476" y="30" width="116" height="106" rx="6" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.8"/>
+  <text x="534" y="56" text-anchor="middle" class="b-title" font-size="13.5" fill="#0F766E">LEN</text>
+  <text x="534" y="78" text-anchor="middle" class="b-sub" font-size="11.5">1 Byte</text>
+  <text x="534" y="108" text-anchor="middle" class="b-mono" font-size="11">0 .. 32</text>
+
+  <rect x="598" y="30" width="288" height="106" rx="6" fill="#F8FAFC" stroke="#334155" stroke-width="1.8"/>
+  <text x="742" y="56" text-anchor="middle" class="b-title" font-size="13.5">PAYLOAD</text>
+  <text x="742" y="78" text-anchor="middle" class="b-sub" font-size="11.5">0 .. 32 Bytes (Tổng khung: 7 .. 39 Bytes)</text>
+  <text x="742" y="106" text-anchor="middle" class="b-sub" font-size="11">REQ: tham số lệnh | ACK/NACK ≤ 6 Bytes</text>
+  <text x="742" y="124" text-anchor="middle" class="b-sub" font-size="10.5">TYPE: 0x1 = REQ, 0x2 = ACK, 0x3 = NACK</text>
+
+  <rect x="892" y="30" width="232" height="106" rx="6" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.8"/>
+  <text x="1008" y="56" text-anchor="middle" class="b-title" font-size="13.5" fill="#B91C1C">CRC-16 (Big-Endian)</text>
+  <text x="1008" y="78" text-anchor="middle" class="b-sub" font-size="11.5">2 Bytes (CRC_HI | CRC_LO)</text>
+  <text x="1008" y="104" text-anchor="middle" class="b-mono" font-size="11" fill="#991B1B">Poly: 0x1021 | Init: 0xFFFF</text>
+  <text x="1008" y="122" text-anchor="middle" class="b-mono" font-size="10" fill="#7F1D1D">"123456789" → 0x29B1</text>
+
+  <!-- CRC Coverage Bracket -->
+  <polyline points="20,146 20,158 886,158 886,146" fill="none" stroke="#B91C1C" stroke-width="1.8"/>
+  <line x1="453" y1="158" x2="453" y2="168" stroke="#B91C1C" stroke-width="1.8"/>
+  <text x="453" y="184" text-anchor="middle" class="lbl" font-size="11.5" fill="#B91C1C">Phạm vi tính CRC-16/CCITT-FALSE (từ SOF đến hết PAYLOAD)</text>
+
+  <!-- Example 1: REQ BOOK 1 (Perfectly column-aligned!) -->
+  <rect x="20" y="204" width="1104" height="94" rx="7" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4"/>
+  <text x="36" y="227" class="b-title" font-size="12">Ví dụ 1 — Pha 1 Write (MOSI, 8 Bytes): Lệnh BOOK 1 (SEQ = 1)</text>
+  <g transform="translate(36, 238)">
+    <rect x="0"   y="0" width="70"  height="28" rx="4" fill="#DBEAFE" stroke="#1E40AF"/><text x="35"  y="19" text-anchor="middle" class="b-mono" font-size="12.5" fill="#1E3A8A">A5</text>
+    <rect x="76"  y="0" width="76"  height="28" rx="4" fill="#DBEAFE" stroke="#1E40AF"/><text x="114" y="19" text-anchor="middle" class="b-mono" font-size="12.5" fill="#1E3A8A">11</text>
+    <rect x="158" y="0" width="70"  height="28" rx="4" fill="#CCFBF1" stroke="#0F766E"/><text x="193" y="19" text-anchor="middle" class="b-mono" font-size="12.5" fill="#115E59">01</text>
+    <rect x="234" y="0" width="70"  height="28" rx="4" fill="#CCFBF1" stroke="#0F766E"/><text x="269" y="19" text-anchor="middle" class="b-mono" font-size="12.5" fill="#115E59">03</text>
+    <rect x="310" y="0" width="70"  height="28" rx="4" fill="#CCFBF1" stroke="#0F766E"/><text x="345" y="19" text-anchor="middle" class="b-mono" font-size="12.5" fill="#115E59">01</text>
+    <rect x="386" y="0" width="82"  height="28" rx="4" fill="#FFFFFF" stroke="#475569"/><text x="427" y="19" text-anchor="middle" class="b-mono" font-size="12.5">01</text>
+    <rect x="474" y="0" width="116" height="28" rx="4" fill="#FEE2E2" stroke="#B91C1C"/><text x="532" y="19" text-anchor="middle" class="b-mono" font-size="12.5" fill="#991B1B">0E C6</text>
+
+    <text x="35"  y="46" text-anchor="middle" class="b-sub" font-size="10.5">SOF</text>
+    <text x="114" y="46" text-anchor="middle" class="b-sub" font-size="10.5">V1/REQ</text>
+    <text x="193" y="46" text-anchor="middle" class="b-sub" font-size="10.5">SEQ=1</text>
+    <text x="269" y="46" text-anchor="middle" class="b-sub" font-size="10.5">BOOK</text>
+    <text x="345" y="46" text-anchor="middle" class="b-sub" font-size="10.5">LEN=1</text>
+    <text x="427" y="46" text-anchor="middle" class="b-sub" font-size="10.5">M1 (id=1)</text>
+    <text x="532" y="46" text-anchor="middle" class="b-sub" font-size="10.5" fill="#991B1B">CRC-16 = 0x0EC6</text>
+  </g>
+
+  <!-- Example 2: ACK BOOK 1 (16B fixed MISO, perfectly column-aligned!) -->
+  <rect x="20" y="312" width="1104" height="94" rx="7" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1.4"/>
+  <text x="36" y="335" class="b-title" font-size="12" fill="#0F766E">Ví dụ 2 — Pha 2 Read (MISO, 16 Bytes cố định): ACK M1 = BOOKED (30s) + 6 Bytes đệm 0xFF</text>
+  <g transform="translate(36, 346)">
+    <rect x="0"   y="0" width="60"  height="28" rx="4" fill="#DBEAFE" stroke="#1E40AF"/><text x="30"  y="19" text-anchor="middle" class="b-mono" font-size="12" fill="#1E3A8A">A5</text>
+    <rect x="65"  y="0" width="66"  height="28" rx="4" fill="#DBEAFE" stroke="#1E40AF"/><text x="98"  y="19" text-anchor="middle" class="b-mono" font-size="12" fill="#1E3A8A">12</text>
+    <rect x="136" y="0" width="60"  height="28" rx="4" fill="#CCFBF1" stroke="#0F766E"/><text x="166" y="19" text-anchor="middle" class="b-mono" font-size="12" fill="#115E59">01</text>
+    <rect x="201" y="0" width="60"  height="28" rx="4" fill="#CCFBF1" stroke="#0F766E"/><text x="231" y="19" text-anchor="middle" class="b-mono" font-size="12" fill="#115E59">03</text>
+    <rect x="266" y="0" width="60"  height="28" rx="4" fill="#CCFBF1" stroke="#0F766E"/><text x="296" y="19" text-anchor="middle" class="b-mono" font-size="12" fill="#115E59">03</text>
+    <rect x="331" y="0" width="150" height="28" rx="4" fill="#FFFFFF" stroke="#475569"/><text x="406" y="19" text-anchor="middle" class="b-mono" font-size="12">01 01 1E</text>
+    <rect x="486" y="0" width="106" height="28" rx="4" fill="#FEE2E2" stroke="#B91C1C"/><text x="539" y="19" text-anchor="middle" class="b-mono" font-size="12" fill="#991B1B">6F A1</text>
+    <rect x="598" y="0" width="248" height="28" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-dasharray="4,2"/><text x="722" y="19" text-anchor="middle" class="b-mono" font-size="12" fill="#64748B">FF FF FF FF FF FF</text>
+
+    <text x="30"  y="46" text-anchor="middle" class="b-sub" font-size="10.5">SOF</text>
+    <text x="98"  y="46" text-anchor="middle" class="b-sub" font-size="10.5">V1/ACK</text>
+    <text x="166" y="46" text-anchor="middle" class="b-sub" font-size="10.5">SEQ=1</text>
+    <text x="231" y="46" text-anchor="middle" class="b-sub" font-size="10.5">BOOK</text>
+    <text x="296" y="46" text-anchor="middle" class="b-sub" font-size="10.5">LEN=3</text>
+    <text x="406" y="46" text-anchor="middle" class="b-sub" font-size="10.5">M1, BOOKED, 30s</text>
+    <text x="539" y="46" text-anchor="middle" class="b-sub" font-size="10.5" fill="#991B1B">CRC-16</text>
+    <text x="722" y="46" text-anchor="middle" class="b-sub" font-size="10.5" fill="#64748B">6B Dummy Padding (0xFF)</text>
+  </g>
+
+</svg>

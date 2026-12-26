@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1236" height="616" viewBox="0 0 1236 616">
+  <defs>
+    <style>
+      .b-title { font-family: "Liberation Sans", sans-serif; font-weight: 700; fill: #0F172A; }
+      .b-hdr { font-family: "Liberation Sans", sans-serif; font-weight: 700; fill: #FFFFFF; }
+      .b-hdr-sub { font-family: "Liberation Sans", sans-serif; font-weight: 400; fill: #E2E8F0; }
+      .b-sub { font-family: "Liberation Sans", sans-serif; font-weight: 400; fill: #334155; }
+      .b-mono { font-family: "JetBrainsMono NF", "Liberation Mono", monospace; font-weight: 600; fill: #0F172A; }
+      .lbl { font-family: "Liberation Sans", sans-serif; font-weight: 600; fill: #1E293B; }
+      .c-blue { fill: #1E40AF; }
+      .c-teal { fill: #0F766E; }
+      .c-red { fill: #B91C1C; }
+      .c-amber { fill: #B45309; }
+      .c-muted { fill: #64748B; }
+    </style>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1E293B"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1D4ED8"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#0F766E"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#B91C1C"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#B45309"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1236" height="616" fill="#FFFFFF"/>
+  
+  <!-- 5 Participant Boxes -->
+  <rect x="20"  y="16" width="164" height="44" rx="6" fill="#EFF6FF" stroke="#1E40AF" stroke-width="1.6"/>
+  <text x="102" y="35" text-anchor="middle" class="b-title c-blue" font-size="12">Client App</text>
+  <text x="102" y="51" text-anchor="middle" class="b-sub" font-size="10">(Web / Android BLE)</text>
+
+  <rect x="236" y="16" width="174" height="44" rx="6" fill="#EFF6FF" stroke="#1E40AF" stroke-width="1.8"/>
+  <text x="323" y="35" text-anchor="middle" class="b-title c-blue" font-size="12">MCU1: ESP32</text>
+  <text x="323" y="51" text-anchor="middle" class="b-sub" font-size="10">(BLE + SPI Master)</text>
+
+  <rect x="572" y="16" width="184" height="44" rx="6" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.8"/>
+  <text x="664" y="35" text-anchor="middle" class="b-title c-teal" font-size="12">MCU2: STM32</text>
+  <text x="664" y="51" text-anchor="middle" class="b-sub" font-size="10">(SPI1 Slave + FSM)</text>
+
+  <rect x="832" y="16" width="166" height="44" rx="6" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.6"/>
+  <text x="915" y="35" text-anchor="middle" class="b-title c-teal" font-size="12">LED RGB &amp; OLED</text>
+  <text x="915" y="51" text-anchor="middle" class="b-sub" font-size="10">(Ngoại vi MCU2)</text>
+
+  <rect x="1050" y="16" width="166" height="44" rx="6" fill="#F8FAFC" stroke="#475569" stroke-width="1.6"/>
+  <text x="1133" y="35" text-anchor="middle" class="b-title" font-size="12">PC Dual Console</text>
+  <text x="1133" y="51" text-anchor="middle" class="b-sub" font-size="10">(UART0 + USART1)</text>
+
+  <!-- Lifelines -->
+  <line x1="102"  y1="60" x2="102"  y2="600" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="6,5"/>
+  <line x1="323"  y1="60" x2="323"  y2="600" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="6,5"/>
+  <line x1="664"  y1="60" x2="664"  y2="600" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="6,5"/>
+  <line x1="915"  y1="60" x2="915"  y2="600" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="6,5"/>
+  <line x1="1133" y1="60" x2="1133" y2="600" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="6,5"/>
+
+  <!-- Phase 1 Group Box (cleanly surrounds the exchange, tab sits to right of activation bar!) -->
+  <rect x="296" y="118" width="400" height="142" rx="5" fill="#EFF6FF" fill-opacity="0.65" stroke="#3B82F6" stroke-width="1.3"/>
+  <rect x="336" y="118" width="248" height="22" rx="3" fill="#1E40AF"/>
+  <text x="346" y="133" class="b-hdr" font-size="10.5">PHA 1: SPI WRITE (MOSI[0] = 0xA5)</text>
+
+  <!-- Phase 2 Group Box -->
+  <rect x="296" y="384" width="400" height="132" rx="5" fill="#F0FDFA" fill-opacity="0.7" stroke="#0F766E" stroke-width="1.3"/>
+  <rect x="336" y="384" width="276" height="22" rx="3" fill="#0F766E"/>
+  <text x="346" y="399" class="b-hdr" font-size="10.5">PHA 2: SPI READ (16B, MOSI[0] = 0xFF)</text>
+
+  <!-- Activation Bars -->
+  <rect x="317" y="92"  width="12" height="158" fill="#BFDBFE" stroke="#1E40AF" stroke-width="1.2"/>
+  <rect x="658" y="160" width="12" height="208" fill="#99F6E4" stroke="#0F766E" stroke-width="1.2"/>
+  <rect x="317" y="364" width="12" height="220" fill="#BFDBFE" stroke="#1E40AF" stroke-width="1.2"/>
+  <rect x="658" y="422" width="12" height="86"  fill="#99F6E4" stroke="#0F766E" stroke-width="1.2"/>
+
+  <!-- Step 1: BLE Write -->
+  <line x1="102" y1="96" x2="315" y2="96" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+  <text x="208" y="88" text-anchor="middle" class="lbl c-blue" font-size="11">1. BLE Write: "BOOK 1"</text>
+
+  <!-- Step 2: CS LOW -->
+  <line x1="329" y1="168" x2="656" y2="168" stroke="#1E293B" stroke-width="1.6" marker-end="url(#arr-dark)"/>
+  <text x="492" y="160" text-anchor="middle" class="lbl" font-size="10.8">2. CS (GPIO5 → PA4) = LOW (trễ 60 µs)</text>
+
+  <!-- Step 3: REQ Frame -->
+  <line x1="329" y1="204" x2="656" y2="204" stroke="#1E293B" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+  <text x="492" y="196" text-anchor="middle" class="b-mono" font-size="10.3">3. MOSI: [A5 11 01 03 01 01 0E C6]</text>
+
+  <!-- Step 4: CS HIGH -> EXTI4 -->
+  <line x1="329" y1="240" x2="656" y2="240" stroke="#1E293B" stroke-width="1.6" marker-end="url(#arr-dark)"/>
+  <text x="492" y="232" text-anchor="middle" class="lbl" font-size="10.8">4. CS = HIGH → EXTI4 đặt frame_done = 1</text>
+
+  <!-- Step 5: STM32 Self-Processing -->
+  <polyline points="670,276 716,276 716,302 672,302" fill="none" stroke="#0F766E" stroke-width="1.6" marker-end="url(#arr-teal)"/>
+  <text x="724" y="287" class="lbl c-teal" font-size="10.5">5. Kiểm tra CRC-16, SEQ,</text>
+  <text x="724" y="301" class="b-sub c-teal" font-size="10">thực thi M1 → BOOKED (30s)</text>
+
+  <!-- Step 6: Update LED & OLED (STM32 -> LED/OLED) -->
+  <line x1="670" y1="330" x2="913" y2="330" stroke="#0F766E" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+  <text x="792" y="322" text-anchor="middle" class="lbl c-teal" font-size="10.5">6. RGB1=Đỏ, OLED M1=30s</text>
+
+  <!-- Step 7: Preload 0xA5 + SLAVE_RDY HIGH -->
+  <line x1="658" y1="364" x2="331" y2="364" stroke="#B91C1C" stroke-width="2" marker-end="url(#arr-red)"/>
+  <text x="494" y="355" text-anchor="middle" class="lbl c-red" font-size="10.8">7. Nạp trước 0xA5 → kéo PB0 (SLAVE_RDY) = HIGH</text>
+
+  <!-- Step 8: Phase 2 CS LOW + 16B 0xFF -->
+  <line x1="329" y1="432" x2="656" y2="432" stroke="#0F766E" stroke-width="1.6" marker-end="url(#arr-teal)"/>
+  <text x="492" y="424" text-anchor="middle" class="lbl c-teal" font-size="10.8">8. EXTI GPIO17 → CS=LOW, gửi 16B dummy 0xFF</text>
+
+  <!-- Step 9: MISO ACK -->
+  <line x1="656" y1="466" x2="331" y2="466" stroke="#0F766E" stroke-width="1.8" stroke-dasharray="6,3" marker-end="url(#arr-teal)"/>
+  <text x="494" y="458" text-anchor="middle" class="b-mono c-teal" font-size="10.2">9. MISO: [A5 12 01 03 03 01 01 1E 6F A1 FF..]</text>
+
+  <!-- Step 10: CS HIGH -> PB0 LOW -->
+  <line x1="329" y1="500" x2="656" y2="500" stroke="#0F766E" stroke-width="1.6" marker-end="url(#arr-teal)"/>
+  <text x="492" y="492" text-anchor="middle" class="lbl c-teal" font-size="10.8">10. CS = HIGH → EXTI4 hạ PB0=LOW, tắt TXEIE</text>
+
+  <!-- Step 11: Log to PC Dual Console -->
+  <line x1="329" y1="542" x2="1131" y2="542" stroke="#475569" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arr-dark)"/>
+  <rect x="688" y="527" width="290" height="16" fill="#FFFFFF"/>
+  <text x="833" y="538" text-anchor="middle" class="b-sub" font-size="10.5">11. CRC OK → In [SPI_RX], [RESULT] RTT lên Console 1</text>
+
+  <!-- Step 12: BLE Notify back to Client App -->
+  <line x1="317" y1="576" x2="104" y2="576" stroke="#1D4ED8" stroke-width="1.8" stroke-dasharray="6,3" marker-end="url(#arr-blue)"/>
+  <text x="210" y="568" text-anchor="middle" class="lbl c-blue" font-size="11">12. BLE Notify: "M1 BOOKED 30s"</text>
+
+</svg>

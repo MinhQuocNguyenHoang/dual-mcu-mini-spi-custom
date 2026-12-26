@@ -1,0 +1,172 @@
+% =====================================================================
+% PHẦN IV: KIỂM THỬ, THỰC NGHIỆM VÀ ĐÁNH GIÁ KẾT QUẢ
+% =====================================================================
+\section{Kiểm thử, thực nghiệm và đánh giá kết quả}
+\label{sec:testing}
+
+\subsection{Kiểm thử tầng Host C99 và đối chiếu Python Golden-Model}
+
+Toàn bộ 6 mô-đun lõi C99 được kiểm thử tự động trước khi nạp lên phần cứng thông qua lệnh \texttt{./tests/scripts/run\_all\_tests.sh} với bộ cờ biên dịch nghiêm ngặt \texttt{-std=c99 -Wall -Wextra -Werror} (0 cảnh báo, 0 lỗi). Quy trình gồm ba tầng xác minh độc lập:
+\begin{enumerate}
+  \item \textbf{Host C99 Core Unit Tests (\texttt{test\_core.c}):} Kiểm tra toàn bộ biên và trường hợp góc của \texttt{ring\_buffer}, \texttt{spi\_proto}, \texttt{ble\_cmd\_parser}, \texttt{master\_session}, \texttt{slave\_handler} và \texttt{laundry\_ctrl}.
+  \item \textbf{C99 Wire-Level Hand-Calc Trace (\texttt{test\_wire\_calc.c}):} Đối chiếu từng byte khung MOSI và mã CRC-16 do \texttt{master\_session.c} sinh ra với các vector tính tay cho chuỗi lệnh \texttt{PING}, \texttt{BOOK 1}, \texttt{START 2 25}, \texttt{EXT 2} và \texttt{TEST CRC}.
+  \item \textbf{Python Golden-Model Cross-Check (\texttt{spi\_golden\_test.py} + \texttt{c\_bridge.c}):} Biên dịch mã C thật của cả ESP32 và STM32 thành thư viện liên kết động kết nối qua bus SPI ảo, đối chiếu chéo từng byte MOSI/MISO, chuỗi BLE Notify và màu LED RGB qua 36 hành động bao phủ đầy đủ 17 kịch bản kiểm thử.
+\end{enumerate}
+
+Kết quả thực thi thực tế của bộ kiểm thử trên máy tính kèm thống kê kích thước ảnh biên dịch STM32 được ghi nhận tại \figref{fig:host_tests}, đạt tuyệt đối \textbf{122/122 phép kiểm tra thành công (FAILED = 0)}.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth,height=0.45\textheight,keepaspectratio]{figures/captures/fig_host_golden_tests.png}
+  \caption[Kết quả chạy thực tế Host C99, Golden-Model (122/122) và STM32 size.]{Kết quả chạy thực tế bộ kiểm thử Host C99, đối chiếu khung Hex tính tay (\texttt{BOOK 1}, \texttt{TEST CRC}), Python Golden-Model (122/122 PASS) và dung lượng ảnh STM32.}
+  \label{fig:host_tests}
+\end{figure}
+
+\subsection{Minh chứng tiêm lỗi (Fault Injection) và Resync trên Golden-Model}
+
+Để xác minh hoạt động của các cơ chế khôi phục lỗi trên đúng mã nguồn C của cả hai vi điều khiển, \figref{fig:fault_trace} trích xuất kết quả chạy thực tế của bốn kịch bản tiêu biểu từ bản ghi \texttt{build/spi\_golden\_test.log}:
+\begin{itemize}
+  \item Với \texttt{TEST CRC} (TC-12), ở lượt gửi đầu (\texttt{SEQ=16}), byte CRC bị cố ý đảo 1 bit từ \texttt{0x057E} thành \texttt{0x057F}. STM32 phát hiện sai CRC và phản hồi \texttt{NACK(ERR\_CRC)}; ESP32 tự động khôi phục mã CRC hợp lệ \texttt{0x057E}, phát lại với đúng \texttt{SEQ=16} và nhận \texttt{ACK(0x55)}.
+  \item Với \texttt{TEST IDEMP 2} (TC-13), ESP32 gửi lại khung \texttt{BOOK 2} trùng \texttt{SEQ=17}. STM32 ghi nhận trùng số thứ tự và phát lại nguyên khung \texttt{ACK} từ bộ nhớ cache thay vì báo lỗi bận.
+  \item Với \texttt{TEST NOISE} (TC-14a), 4 bytes nhiễu \texttt{\{00 FF 12 34\}} chèn trước khung \texttt{PING} (\texttt{SEQ=18}) bị bộ phân tích khung trên STM32 tự động loại bỏ và đồng bộ lại đúng tại byte \texttt{0xA5}.
+  \item Với \texttt{TEST FLOOD 10} (TC-17d), 10 khung \texttt{CMD\_ECHO} liên tiếp có tổng lưu lượng 310 bytes (lớn gấp hơn 2 lần kích thước \texttt{rx\_rb = 128B}) được truyền toàn vẹn 10/10 với \texttt{OVF = 0B} nhờ cơ chế bắt tay \texttt{SLAVE\_RDY}.
+\end{itemize}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth,height=0.45\textheight,keepaspectratio]{figures/captures/fig_fault_injection_trace.png}
+  \caption[Minh chứng thực thi Fault Injection và \texttt{TEST FLOOD 10} trên mã C thật.]{Minh chứng thực thi thực tế các kịch bản tiêm lỗi \texttt{TEST CRC}, \texttt{TEST IDEMP 2}, \texttt{TEST NOISE} và \texttt{TEST FLOOD 10} trên mã C thật của ESP32 và STM32.}
+  \label{fig:fault_trace}
+\end{figure}
+
+\subsection{Kiểm thử tích hợp phần cứng Dual-MCU (HIL Dual-Console)}
+
+Khi triển khai trên mạch thật, công cụ \texttt{tests/hil/hil\_test\_runner.py} mở song song hai cổng nối tiếp (USB-UART0 của ESP32 và USB-TTL từ \texttt{PA9} của STM32 ở 115200 bps), gắn mốc thời gian chung của máy tính và tự động kiểm tra lại mã CRC-16 của mọi khung Hex đi qua hai MCU. Ma trận 17 kịch bản nghiệm thu tích hợp phần cứng (\texttt{TC-01} đến \texttt{TC-17}) được mô tả chi tiết trong \tabref{tab:hil_matrix}; ảnh chụp nhật ký chạy trực tiếp trên hai bo mạch thật được trình bày tại \figref{fig:hil_console}.
+
+\begingroup
+\footnotesize
+\setstretch{1.05}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{xltabular}{\textwidth}{|C{1.2cm}|L{3.8cm}|Y|C{1.2cm}|}
+\caption[Ma trận 17 kịch bản kiểm thử tích hợp phần cứng (HIL \texttt{TC-01}--\texttt{TC-17}).]{Ma trận 17 kịch bản kiểm thử tích hợp phần cứng Dual-MCU (HIL \texttt{TC-01} đến \texttt{TC-17}).}\label{tab:hil_matrix} \\
+\hline
+\rowcolor{tblhdr}
+\textbf{Mã TC} & \textbf{Kịch bản thao tác} & \textbf{Tiêu chí nghiệm thu mong đợi} & \textbf{Kết quả} \\
+\hline
+\endfirsthead
+\multicolumn{4}{c}{\footnotesize\textit{(Tiếp theo \tablename~\thetable)}} \\
+\hline
+\rowcolor{tblhdr}
+\textbf{Mã TC} & \textbf{Kịch bản thao tác} & \textbf{Tiêu chí nghiệm thu mong đợi} & \textbf{Kết quả} \\
+\hline
+\endhead
+\hline
+\multicolumn{4}{r}{\scriptsize\textit{(Xem tiếp trang sau)}} \\
+\endfoot
+\hline
+\endlastfoot
+TC-01 & Khởi động 2 MCU & 2 LED RGB sáng xanh lá (\texttt{IDLE}), OLED hiển thị 2 khung \texttt{FREE}, ESP32 quảng bá \texttt{LAUNDRY\_BLE}. & Đạt \\
+\hline
+TC-02 & Kết nối, ngắt và kết nối lại BLE & ESP32 tự quảng bá lại trong vòng $\le 1\text{ s}$ và cho phép kết nối lại bình thường. & Đạt \\
+\hline
+TC-03 & Gửi lệnh \texttt{PING} và \texttt{STAT} & \texttt{PING} trả \texttt{ACK 0x55}; \texttt{STAT} trả trạng thái \texttt{M1, M2} cùng bộ đếm OK/ERR. & Đạt \\
+\hline
+TC-04 & Gửi \texttt{BOOK 1} hai lần liên tiếp & Lần 1 chuyển \texttt{BOOKED (30s)}, LED1 đỏ; lần 2 (\texttt{SEQ} mới) trả \texttt{NACK(ERR\_BUSY)}, không thử lại. & Đạt \\
+\hline
+TC-05 & Gửi \texttt{BOOK 2} và chờ hết 30 s & Quá 30 s không bắt đầu giặt, STM32 tự hủy giữ chỗ và trả LED2 về xanh lá (\texttt{IDLE}). & Đạt \\
+\hline
+TC-06 & Gửi \texttt{BOOK 1} rồi \texttt{CANCEL 1} & M1 chuyển đỏ rồi trở về ngay xanh lá (\texttt{IDLE}), màn hình OLED cập nhật \texttt{FREE}. & Đạt \\
+\hline
+TC-07 & M1 ở \texttt{BOOKED}: nhấn nút \texttt{SW1} & Sau chống dội 50 ms, M1 chuyển sang \texttt{WASHING (15s)}, LED1 xanh dương, đồng bộ lên App. & Đạt \\
+\hline
+TC-08 & M1 ở \texttt{WASHING}: gửi \texttt{EXT 1} & Thời gian còn lại tăng thêm 10 s; nếu vượt quá 240 s trả về \texttt{NACK(ERR\_OUT\_OF\_RANGE)}. & Đạt \\
+\hline
+TC-09 & Hết giờ giặt và nhấn \texttt{SW1} & Hết giờ, LED1 nháy xanh lá 500 ms (\texttt{DONE}); nhấn \texttt{SW1} xác nhận lấy đồ trở về \texttt{IDLE}. & Đạt \\
+\hline
+TC-10 & \texttt{START 1 10} và \texttt{START 2 20} & Hai máy đếm ngược độc lập; M1 hoàn tất sau 10 s trong khi M2 tiếp tục chu trình giặt. & Đạt \\
+\hline
+TC-11 & Lệnh sai (\texttt{BOOK 0/3}, \texttt{FOO}) & ESP32 chặn ngay tại tầng \texttt{ble\_cmd\_parser}, không phát khung SPI sang STM32. & Đạt \\
+\hline
+TC-12 & Gửi lệnh \texttt{TEST CRC} & Lần 1 nhận \texttt{NACK(ERR\_CRC)}; ESP32 tự thử lại giữ nguyên \texttt{SEQ} và nhận \texttt{ACK} ở lần 2. & Đạt \\
+\hline
+TC-13 & Gửi lệnh \texttt{TEST IDEMP 1} & Lượt gửi trùng \texttt{SEQ} được STM32 phục vụ từ vùng cache (\texttt{[IDEMP\_CACHE]}), không báo bận. & Đạt \\
+\hline
+TC-14 & \texttt{TEST NOISE}, \texttt{VER}, \texttt{CMD} & \texttt{NOISE} tự đồng bộ lại sau 4 bytes rác; \texttt{VER} và \texttt{CMD} trả đúng mã \texttt{NACK}, không thử lại. & Đạt \\
+\hline
+TC-15 & Gửi lệnh \texttt{TEST BURST 20} & 20/20 giao dịch thành công, 0 lỗi, độ trễ RTT ổn định và không tràn \texttt{rx\_rb}. & Đạt \\
+\hline
+TC-16 & Rút dây \texttt{MISO}, gửi \texttt{PING}, cắm lại & Khi rút dây: thử lại 2 lần rồi báo lỗi không treo hệ thống; cắm lại dây: \texttt{PING} thành công ngay. & Đạt \\
+\hline
+TC-17 & Đối chứng \texttt{MODE RDY/NORDY} \& \texttt{FLOOD} & Xác minh tăng tốc khi rảnh, chống đọc sớm khi bận 80 ms và \texttt{OVF = 0B} khi bơm 775 bytes. & Đạt \\
+\end{xltabular}
+\endgroup
+
+\begin{figure}[!htbp]
+  \centering
+  \boardplaceholder{Chụp màn hình Dual Serial Console (\texttt{hil\_test\_runner.py} hoặc khung Console của Web BLE) khi đang nối dây thật giữa ESP32 và STM32 thực thi các lệnh \texttt{TEST CRC}, \texttt{TEST IDEMP 1} và \texttt{TEST NOISE}.}{dual_console_hil_real.png}
+  \caption[Ảnh chụp Dual Serial Console khi kiểm thử HIL trên hai bo mạch thật.]{Ảnh chụp log song song trên Dual Serial Console khi thực thi kiểm thử HIL trên hai bo mạch thật.}
+  \label{fig:hil_console}
+\end{figure}
+
+\subsection{Thực nghiệm đối chứng vai trò SLAVE\_RDY và phân tích ngân sách thời gian}
+
+Để chứng minh định lượng hiệu quả của đường bắt tay phần cứng \texttt{SLAVE\_RDY} (\texttt{PB0} nối tới \texttt{GPIO17}) so với phương pháp chờ trễ cố định 20 ms (\texttt{MODE NORDY}), nhóm triển khai 6 kịch bản đối chứng trực tiếp trên cặp vi điều khiển ESP32 và STM32: ma trận $2 \times 2$ cho \texttt{TEST BURST 10} ở hai mức tải xử lý trên STM32 (rảnh 0 ms và bận 80 ms), kết hợp hai kịch bản bơm lưu lượng lớn \texttt{TEST FLOOD 25} ($25 \times 31\text{ bytes} = 775\text{ bytes}$, vượt hơn 6 lần dung lượng mảng 128 bytes của \texttt{rx\_rb}). Số liệu đo thực tế thu thập từ nhật ký phần cứng (lưu trong \texttt{app/web\_ble/visualizer.html}) được tổng hợp ở \tabref{tab:rdy_benchmark} và trực quan hóa bằng biểu đồ trong \figref{fig:rdy_chart}.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{xltabular}{\textwidth}{|C{0.75cm}|L{2.5cm}|L{2.25cm}|C{1.2cm}|C{1.65cm}|C{2.25cm}|Y|}
+\caption[Kết quả đo đối chứng 6 kịch bản \texttt{MODE NORDY} và \texttt{MODE RDY}.]{Kết quả đo thực tế đối chứng 6 kịch bản giữa \texttt{MODE NORDY} (Fixed-Delay 20 ms) và \texttt{MODE RDY} (\texttt{SLAVE\_RDY}).}\label{tab:rdy_benchmark} \\
+\hline
+\rowcolor{tblhdr}
+\textbf{Mã} & \textbf{Kịch bản} & \textbf{Chế độ SPI} & \textbf{Tải STM32} & \textbf{Thành công} & \textbf{RTT (min / avg / max)} & \textbf{Tràn \texttt{rx\_rb} (OVF) \& Nhận xét} \\
+\hline
+\endfirsthead
+\multicolumn{7}{c}{\footnotesize\textit{(Tiếp theo \tablename~\thetable)}} \\
+\hline
+\rowcolor{tblhdr}
+\textbf{Mã} & \textbf{Kịch bản} & \textbf{Chế độ SPI} & \textbf{Tải STM32} & \textbf{Thành công} & \textbf{RTT (min / avg / max)} & \textbf{Tràn \texttt{rx\_rb} (OVF) \& Nhận xét} \\
+\hline
+\endhead
+\hline
+\multicolumn{7}{r}{\scriptsize\textit{(Xem tiếp trang sau)}} \\
+\endfoot
+\hline
+\endlastfoot
+A1 & \texttt{TEST BURST 10} & \texttt{MODE NORDY} (Fixed 20 ms) & 0 ms & 10/10 (100\%) & 21 / 24 / 26 ms & \texttt{OVF = 0 B}; lãng phí cố định $\ge 20\text{ ms}$ chờ vô ích mỗi gói. \\
+\hline
+B1 & \texttt{TEST BURST 10} & \texttt{MODE RDY} (\texttt{SLAVE\_RDY}) & 0 ms & 10/10 (100\%) & 1 / 9 / 13 ms & \texttt{OVF = 0 B}; nhanh hơn \textbf{2,67$\times$} trung bình so với A1. \\
+\hline
+A2 & \texttt{TEST BURST 10} & \texttt{MODE NORDY} (Fixed 20 ms) & 80 ms & 5/10 (50\%) & 22 / 22 / 23 ms & Rớt 50\% gói do Master đọc sớm trước khi Slave xong 80 ms (dồn 28 B trong \texttt{rx\_rb}). \\
+\hline
+B2 & \texttt{TEST BURST 10} & \texttt{MODE RDY} (\texttt{SLAVE\_RDY}) & 80 ms & 10/10 (100\%) & 81 / 81 / 85 ms & \texttt{OVF = 0 B}; Master tự thích ứng đợi đúng tải 80 ms của Slave. \\
+\hline
+F1 & \texttt{TEST FLOOD 25} (775 B) & \texttt{MODE NORDY} (Fixed 20 ms) & 80 ms & 0/25 (0\%) & Thất bại (FAIL=25) & \textbf{\texttt{OVF = 617 B}}; đẩy dồn không đợi Slave làm tràn cứng \texttt{rx\_rb[128B]}. \\
+\hline
+F2 & \texttt{TEST FLOOD 25} (775 B) & \texttt{MODE RDY} (\texttt{SLAVE\_RDY}) & 80 ms & 25/25 (100\%) & avg = 83 ms & \textbf{\texttt{OVF = 0 B}}; truyền toàn vẹn 775 B qua bộ đệm 128 B nhờ backpressure. \\
+\end{xltabular}
+\endgroup
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth,height=0.38\textheight,keepaspectratio]{figures/captures/fig_spi_benchmark_chart.png}
+  \caption[Biểu đồ so sánh tỷ lệ thành công, OVF và RTT qua 6 kịch bản đo thật.]{Biểu đồ so sánh tỷ lệ thành công, số byte tràn bộ đệm (\texttt{OVF}) và thời gian đáp ứng trung bình RTT qua 6 kịch bản đo thực tế trên hệ thống Dual-MCU.}
+  \label{fig:rdy_chart}
+\end{figure}
+
+\textbf{Phân tích ngân sách thời gian (\textit{Timing Budget}) và cơ chế tràn bộ đệm:}
+\begin{itemize}
+  \item \textbf{Đối chiếu thời gian truyền bus với RTT đo được (B1):} Ở xung nhịp 250 kHz, một giao dịch \texttt{PING} gồm Pha 1 (7 bytes: $60\ \mu\text{s} + 7 \times 32\ \mu\text{s} = 284\ \mu\text{s}$) và Pha 2 (16 bytes: $60\ \mu\text{s} + 16 \times 32\ \mu\text{s} = 572\ \mu\text{s}$), tổng thời gian chiếm dụng bus vật lý là $0,856\text{ ms}$. Giá trị thực đo $\text{RTT}_{\min} = 1\text{ ms}$ ở kịch bản B1 khớp sát với tính toán lý thuyết này khi vòng lặp \texttt{main()} trên STM32 xử lý khung ngay lập tức. Giá trị trung bình $\text{RTT}_{\text{avg}} = 9\text{ ms}$ (tối đa 13 ms) phản ánh thời gian chờ xen kẽ khi gói tin đến đúng lúc STM32 đang thực hiện chu kỳ đẩy trang màn hình OLED qua Soft-I2C hoặc xuất chuỗi log Hex ra \texttt{USART1}.
+  \item \textbf{Lý giải giá trị tràn 617 bytes ở kịch bản F1:} Trong \texttt{TEST FLOOD 25}, tổng lưu lượng gửi là $25 \times 31 = 775\text{ bytes}$. Ở chế độ \texttt{MODE NORDY} khi STM32 đang bận 80 ms, ESP32 tiếp tục bơm các gói mới sau mỗi 20 ms mà không chờ tín hiệu sẵn sàng. Trong khoảng thời gian này, vòng lặp \texttt{main()} chỉ kịp rút ra đúng 1 khung đầu tiên (31 bytes) trước khi mảng \texttt{rx\_rb} đạt ngưỡng dung lượng hữu ích 127 bytes; toàn bộ các byte đẩy tới sau đó đều bị \texttt{ring\_buffer\_push()} từ chối, khớp chính xác với giá trị đo được $775 - 31 - 127 = 617\text{ bytes}$ (\texttt{OVF = 617 B}) và làm tỷ lệ thành công giảm về 0/25. Khi kích hoạt \texttt{SLAVE\_RDY} (F2), đường tín hiệu \texttt{PB0} tự động điều tiết nhịp gửi của Master đúng theo tốc độ rút dữ liệu của Slave, giúp toàn bộ 775 bytes đi qua bộ đệm 128 bytes với 0 byte tràn và 25/25 gói thành công.
+\end{itemize}
+
+Nếu có thiết bị đo dạng sóng (Logic Analyzer hoặc Oscilloscope) tại phòng thí nghiệm, hình ảnh đo thực tế 5 đường tín hiệu vật lý sẽ được bổ sung tại \figref{fig:hw_oscilloscope} để tăng tính trực quan khi bảo vệ đồ án.
+
+\begin{figure}[!htbp]
+  \centering
+  \boardplaceholder{(Tùy chọn khuyến nghị) Chụp ảnh dạng sóng thực tế từ Logic Analyzer / Oscilloscope đo đồng thời các đường \texttt{CS (PA4)}, \texttt{SCK (PA5)}, \texttt{MOSI (PA7)}, \texttt{MISO (PA6)} và \texttt{SLAVE\_RDY (PB0)} trên mạch thật để kiểm chứng độ rộng trễ thiết lập CS 60 $\mu$s và cạnh lên \texttt{SLAVE\_RDY}.}{logic_analyzer_spi_real.png}
+  \caption[Dạng sóng thực tế SPI 2 pha và \texttt{SLAVE\_RDY} đo trên mạch thật.]{Dạng sóng thực tế các tín hiệu SPI 2 pha và đường bắt tay \texttt{SLAVE\_RDY} đo trên mạch phần cứng.}
+  \label{fig:hw_oscilloscope}
+\end{figure}

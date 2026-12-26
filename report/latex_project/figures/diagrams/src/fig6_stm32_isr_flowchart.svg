@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1218" height="548" viewBox="0 0 1218 548">
+  <defs>
+    <style>
+      .b-title { font-family: "Liberation Sans", sans-serif; font-weight: 700; fill: #0F172A; }
+      .b-hdr { font-family: "Liberation Sans", sans-serif; font-weight: 700; fill: #FFFFFF; }
+      .b-hdr-sub { font-family: "Liberation Sans", sans-serif; font-weight: 400; fill: #E2E8F0; }
+      .b-sub { font-family: "Liberation Sans", sans-serif; font-weight: 400; fill: #334155; }
+      .b-mono { font-family: "JetBrainsMono NF", "Liberation Mono", monospace; font-weight: 600; fill: #0F172A; }
+      .lbl { font-family: "Liberation Sans", sans-serif; font-weight: 600; fill: #1E293B; }
+      .c-blue { fill: #1E40AF; }
+      .c-teal { fill: #0F766E; }
+      .c-red { fill: #B91C1C; }
+      .c-amber { fill: #B45309; }
+      .c-muted { fill: #64748B; }
+    </style>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1E293B"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1D4ED8"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#0F766E"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#B91C1C"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#B45309"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1218" height="548" fill="#FFFFFF"/>
+  
+  <!-- Panel 1: SPI1_IRQHandler -->
+  <rect x="16" y="16" width="368" height="516" rx="8" fill="#F8FAFC" stroke="#1E40AF" stroke-width="1.6"/>
+  <rect x="16" y="16" width="368" height="32" rx="8" fill="#1E40AF"/>
+  <rect x="16" y="36" width="368" height="12" fill="#1E40AF"/>
+  <text x="200" y="37" text-anchor="middle" class="b-hdr" font-size="12">A. Ngắt SPI1_IRQHandler (Ưu tiên 1)</text>
+
+  <rect x="130" y="62" width="140" height="32" rx="16" fill="#EFF6FF" stroke="#1E40AF" stroke-width="1.6"/>
+  <text x="200" y="82" text-anchor="middle" class="b-title c-blue" font-size="11">Vào SPI1_IRQ</text>
+  <line x1="200" y1="94" x2="200" y2="114" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+
+  <rect x="70" y="116" width="260" height="38" rx="4" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+  <text x="200" y="133" text-anchor="middle" class="b-sub" font-size="10.5">Nếu cờ OVR=1: đọc DR rồi đọc SR</text>
+  <text x="200" y="147" text-anchor="middle" class="b-sub c-muted" font-size="9.5">(xóa lỗi Overrun đúng trình tự RM0008)</text>
+  <line x1="200" y1="154" x2="200" y2="174" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+
+  <polygon points="200,176 280,206 200,236 120,206" fill="#FFFBEB" stroke="#B45309" stroke-width="1.5"/>
+  <text x="200" y="210" text-anchor="middle" class="lbl" font-size="11">RXNE == 1?</text>
+
+  <line x1="200" y1="236" x2="200" y2="260" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+  <text x="210" y="252" class="b-sub c-teal" font-size="10">Đúng</text>
+
+  <rect x="54" y="262" width="292" height="60" rx="4" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.4"/>
+  <text x="200" y="280" text-anchor="middle" class="b-mono" font-size="10.2">byte = (uint8_t)SPI1-&gt;DR</text>
+  <text x="200" y="297" text-anchor="middle" class="b-sub" font-size="10.2">byte_idx==0: 0xFF → Read; khác → Write</text>
+  <text x="200" y="313" text-anchor="middle" class="b-sub" font-size="10.2">Nếu Write: đẩy vào rx_rb (đầy → OVF++)</text>
+  <line x1="200" y1="322" x2="200" y2="346" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+
+  <!-- No RXNE bypass -->
+  <polyline points="120,206 34,206 34,335 198,335" fill="none" stroke="#64748B" stroke-width="1.3"/>
+  <text x="74" y="199" text-anchor="middle" class="b-sub c-muted" font-size="9.5">Sai</text>
+
+  <polygon points="200,348 294,378 200,408 106,378" fill="#FFFBEB" stroke="#B45309" stroke-width="1.5"/>
+  <text x="200" y="382" text-anchor="middle" class="lbl" font-size="10.5">TXE &amp; TXEIE?</text>
+
+  <line x1="200" y1="408" x2="200" y2="428" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+  <text x="210" y="421" class="b-sub c-teal" font-size="10">Đúng</text>
+
+  <rect x="54" y="430" width="292" height="38" rx="4" fill="#FFFFFF" stroke="#1E40AF" stroke-width="1.4"/>
+  <text x="200" y="447" text-anchor="middle" class="b-sub" font-size="10.2">tx_idx &lt; 16: ghi tx_frame[tx_idx++] → DR</text>
+  <text x="200" y="462" text-anchor="middle" class="b-sub c-muted" font-size="9.6">Hết 16B: tắt bit TXEIE</text>
+
+  <!-- No TXE bypass cleanly to Thoát ISR -->
+  <polyline points="106,378 34,378 34,480 198,480" fill="none" stroke="#64748B" stroke-width="1.3"/>
+  <text x="68" y="371" text-anchor="middle" class="b-sub c-muted" font-size="9.5">Sai</text>
+
+  <line x1="200" y1="468" x2="200" y2="492" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+  <rect x="140" y="494" width="120" height="28" rx="14" fill="#EFF6FF" stroke="#1E40AF" stroke-width="1.5"/>
+  <text x="200" y="512" text-anchor="middle" class="b-title c-blue" font-size="10.5">Thoát ISR</text>
+
+  <!-- Panel 2: EXTI4_IRQHandler -->
+  <rect x="404" y="16" width="332" height="516" rx="8" fill="#F8FAFC" stroke="#B91C1C" stroke-width="1.6"/>
+  <rect x="404" y="16" width="332" height="32" rx="8" fill="#B91C1C"/>
+  <rect x="404" y="36" width="332" height="12" fill="#B91C1C"/>
+  <text x="570" y="37" text-anchor="middle" class="b-hdr" font-size="12">B. Ngắt EXTI4 (Cạnh lên CS / PA4)</text>
+
+  <rect x="490" y="64" width="160" height="32" rx="16" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.6"/>
+  <text x="570" y="84" text-anchor="middle" class="b-title c-red" font-size="11">CS: LOW → HIGH</text>
+  <line x1="570" y1="96" x2="570" y2="122" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+
+  <rect x="450" y="124" width="240" height="34" rx="4" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+  <text x="570" y="145" text-anchor="middle" class="b-mono" font-size="10.5">Xóa cờ ngắt EXTI-&gt;PR = PR4</text>
+  <line x1="570" y1="158" x2="570" y2="188" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+
+  <polygon points="570,190 660,224 570,258 480,224" fill="#FFFBEB" stroke="#B45309" stroke-width="1.5"/>
+  <text x="570" y="228" text-anchor="middle" class="lbl" font-size="11">read_phase == 1?</text>
+
+  <!-- Branch Left -->
+  <polyline points="480,224 466,224 466,288" fill="none" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+  <text x="458" y="256" text-anchor="end" class="b-sub c-blue" font-size="10">Sai</text>
+  <text x="458" y="269" text-anchor="end" class="b-sub c-blue" font-size="9.5">(Write)</text>
+  <rect x="416" y="290" width="138" height="68" rx="4" fill="#EFF6FF" stroke="#1E40AF" stroke-width="1.4"/>
+  <text x="485" y="311" text-anchor="middle" class="b-title c-blue" font-size="10.5">Kết thúc Pha 1</text>
+  <text x="485" y="329" text-anchor="middle" class="b-mono" font-size="10">frame_done = 1</text>
+  <text x="485" y="346" text-anchor="middle" class="b-sub" font-size="9.5">(báo main() xử lý)</text>
+
+  <!-- Branch Right -->
+  <polyline points="660,224 674,224 674,288" fill="none" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+  <text x="682" y="256" class="b-sub c-teal" font-size="10">Đúng</text>
+  <text x="682" y="269" class="b-sub c-teal" font-size="9.5">(Read)</text>
+  <rect x="582" y="290" width="142" height="68" rx="4" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.4"/>
+  <text x="653" y="311" text-anchor="middle" class="b-title c-red" font-size="10.5">Kết thúc Pha 2</text>
+  <text x="653" y="329" text-anchor="middle" class="b-mono" font-size="10">PB0 (RDY) = LOW</text>
+  <text x="653" y="346" text-anchor="middle" class="b-mono" font-size="9.5">Tắt TXEIE, nạp 0xFF</text>
+
+  <polyline points="485,358 485,392 570,392" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <polyline points="653,358 653,392 570,392" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <line x1="570" y1="392" x2="570" y2="416" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+
+  <rect x="450" y="418" width="240" height="36" rx="4" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+  <text x="570" y="440" text-anchor="middle" class="b-mono" font-size="10.5">byte_idx = 0; read_phase = 0</text>
+  <line x1="570" y1="454" x2="570" y2="492" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+
+  <rect x="510" y="494" width="120" height="28" rx="14" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5"/>
+  <text x="570" y="512" text-anchor="middle" class="b-title c-red" font-size="10.5">Thoát EXTI4</text>
+
+  <!-- Panel 3: main() Superloop -->
+  <rect x="756" y="16" width="446" height="516" rx="8" fill="#F8FAFC" stroke="#0F766E" stroke-width="1.6"/>
+  <rect x="756" y="16" width="446" height="32" rx="8" fill="#0F766E"/>
+  <rect x="756" y="36" width="446" height="12" fill="#0F766E"/>
+  <text x="979" y="37" text-anchor="middle" class="b-hdr" font-size="12">C. Vòng lặp chính main() (Non-blocking Superloop)</text>
+
+  <rect x="874" y="64" width="210" height="32" rx="16" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.6"/>
+  <text x="979" y="84" text-anchor="middle" class="b-title c-teal" font-size="11">Bắt đầu vòng while(1)</text>
+  <line x1="979" y1="96" x2="979" y2="118" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+
+  <polygon points="979,120 1094,152 979,184 864,152" fill="#FFFBEB" stroke="#B45309" stroke-width="1.5"/>
+  <text x="979" y="156" text-anchor="middle" class="lbl" font-size="10.8">frame_done || rx_rb ≠ Ø?</text>
+
+  <line x1="979" y1="184" x2="979" y2="206" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+  <text x="988" y="199" class="b-sub c-teal" font-size="10">Đúng</text>
+
+  <rect x="804" y="208" width="350" height="50" rx="4" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.4"/>
+  <text x="979" y="227" text-anchor="middle" class="b-sub" font-size="10.8">Rút byte từ rx_rb → slave_handler_feed()</text>
+  <text x="979" y="245" text-anchor="middle" class="b-sub" font-size="10">Resync 0xA5, kiểm CRC-16, Idempotency (SEQ), thực thi FSM</text>
+  <line x1="979" y1="258" x2="979" y2="278" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+
+  <rect x="804" y="280" width="350" height="54" rx="4" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.4"/>
+  <text x="979" y="299" text-anchor="middle" class="b-sub" font-size="10.8">Đóng gói ACK/NACK 16B (đệm 0xFF) → tx_frame[]</text>
+  <text x="979" y="317" text-anchor="middle" class="b-mono c-red" font-size="10">Nạp trước 0xA5 → SPI1-&gt;DR, bật TXEIE, kéo PB0=HIGH</text>
+  <line x1="979" y1="334" x2="979" y2="358" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+
+  <polyline points="864,152 782,152 782,346 977,346" fill="none" stroke="#64748B" stroke-width="1.3"/>
+  <text x="818" y="145" text-anchor="middle" class="b-sub c-muted" font-size="9.5">Sai</text>
+
+  <rect x="804" y="360" width="350" height="44" rx="4" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+  <text x="979" y="379" text-anchor="middle" class="b-sub" font-size="10.8">laundry_ctrl_tick(now_ms): đếm ngược 1s, nháy 500 ms</text>
+  <text x="979" y="395" text-anchor="middle" class="b-sub" font-size="10">Quét nút SW1/SW2 (50 ms debounce + 450 ms lockout)</text>
+  <line x1="979" y1="404" x2="979" y2="424" stroke="#1E293B" stroke-width="1.5" marker-end="url(#arr-dark)"/>
+
+  <rect x="804" y="426" width="350" height="44" rx="4" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+  <text x="979" y="445" text-anchor="middle" class="b-sub" font-size="10.8">Cập nhật RGB Mux (0.5 ms), OLED Dirty-Page (4 FPS)</text>
+  <text x="979" y="461" text-anchor="middle" class="b-sub" font-size="10">Đẩy log Console 2 qua USART1 TX Ring Buffer (256B)</text>
+
+  <polyline points="979,470 979,506 1182,506 1182,80 1086,80" fill="none" stroke="#0F766E" stroke-width="1.6" marker-end="url(#arr-teal)"/>
+  <text x="1172" y="290" text-anchor="middle" class="b-sub c-teal" font-size="10" transform="rotate(-90 1172 290)">Lặp liên tục không chặn</text>
+
+</svg>

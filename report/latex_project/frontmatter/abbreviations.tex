@@ -1,0 +1,45 @@
+% =====================================================================
+% DANH MỤC TỪ VIẾT TẮT (Trình bày gọn 2 cặp cột trong 1 bảng duy nhất)
+% =====================================================================
+\phantomsection\addcontentsline{toc}{section}{DANH MỤC TỪ VIẾT TẮT}
+{\centering\fontsize{14}{18}\selectfont\bfseries DANH MỤC TỪ VIẾT TẮT\par}
+\vspace{0.15cm}
+
+Các thuật ngữ viết tắt sử dụng xuyên suốt báo cáo được tổng hợp trong \tabref{tab:abbrev}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Danh mục các từ viết tắt sử dụng trong báo cáo.}
+\label{tab:abbrev}
+\footnotesize
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{|C{1.45cm}|Y|C{1.45cm}|Y|}
+\hline
+\rowcolor{tblhdr}
+\textbf{Viết tắt} & \textbf{Giải nghĩa} & \textbf{Viết tắt} & \textbf{Giải nghĩa} \\
+\hline
+BLE & Bluetooth Low Energy (không dây năng lượng thấp) & ISR & Interrupt Service Routine (trình phục vụ ngắt) \\
+\hline
+BOM & Bill of Materials (danh sách linh kiện) & LDO & Low-Dropout Regulator (ổn áp tuyến tính) \\
+\hline
+CMSIS & Cortex Microcontroller Software Interface Standard & MCU & Microcontroller Unit (vi điều khiển) \\
+\hline
+CRC & Cyclic Redundancy Check (mã kiểm tra dư vòng) & OVF & Overflow (số byte tràn bộ đệm nhận) \\
+\hline
+DMA & Direct Memory Access (truy cập bộ nhớ trực tiếp) & RTT & Round-Trip Time (thời gian đáp ứng khứ hồi) \\
+\hline
+EXTI & External Interrupt Controller (ngắt ngoài GPIO) & SPI & Serial Peripheral Interface (giao tiếp nối tiếp 4 dây) \\
+\hline
+FSM & Finite State Machine (máy trạng thái hữu hạn) & SPSC & Single-Producer Single-Consumer (1 ghi -- 1 đọc) \\
+\hline
+GATT & Generic Attribute Profile (hồ sơ thuộc tính BLE) & SWD & Serial Wire Debug (chuẩn nạp/gỡ lỗi 2 dây ARM) \\
+\hline
+HAL & Hardware Abstraction Layer (lớp trừu tượng phần cứng) & TWDT & Task Watchdog Timer (giám sát treo tác vụ) \\
+\hline
+HIL & Hardware-in-the-Loop (kiểm thử trên phần cứng thật) & UART & Universal Asynchronous Receiver-Transmitter \\
+\hline
+I2C & Inter-Integrated Circuit (bus nối tiếp 2 dây) & & \\
+\hline
+\end{tabularx}
+\end{table}

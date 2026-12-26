@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1248" height="554" viewBox="0 0 1248 554">
+  <defs>
+    <style>
+      .b-title { font-family: "Liberation Sans", sans-serif; font-weight: 700; fill: #0F172A; }
+      .b-hdr { font-family: "Liberation Sans", sans-serif; font-weight: 700; fill: #FFFFFF; }
+      .b-hdr-sub { font-family: "Liberation Sans", sans-serif; font-weight: 400; fill: #E2E8F0; }
+      .b-sub { font-family: "Liberation Sans", sans-serif; font-weight: 400; fill: #334155; }
+      .b-mono { font-family: "JetBrainsMono NF", "Liberation Mono", monospace; font-weight: 600; fill: #0F172A; }
+      .lbl { font-family: "Liberation Sans", sans-serif; font-weight: 600; fill: #1E293B; }
+      .c-blue { fill: #1E40AF; }
+      .c-teal { fill: #0F766E; }
+      .c-red { fill: #B91C1C; }
+      .c-amber { fill: #B45309; }
+      .c-muted { fill: #64748B; }
+    </style>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1E293B"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1D4ED8"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#0F766E"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#B91C1C"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#B45309"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1248" height="554" fill="#FFFFFF"/>
+  
+  <!-- 1. CLIENT APPS -->
+  <rect x="16" y="24" width="194" height="252" rx="8" fill="#F8FAFC" stroke="#1E40AF" stroke-width="1.8"/>
+  <rect x="16" y="24" width="194" height="34" rx="8" fill="#1E40AF"/>
+  <rect x="16" y="46" width="194" height="12" fill="#1E40AF"/>
+  <text x="113" y="46" text-anchor="middle" class="b-hdr" font-size="13">CLIENT APPS (BLE)</text>
+
+  <rect x="30" y="74" width="166" height="48" rx="6" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.4"/>
+  <text x="113" y="95" text-anchor="middle" class="b-title" font-size="12">Web BLE + Inspector</text>
+  <text x="113" y="112" text-anchor="middle" class="b-sub" font-size="10.5">Chrome / Edge / Bluefy</text>
+
+  <rect x="30" y="138" width="166" height="48" rx="6" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.4"/>
+  <text x="113" y="159" text-anchor="middle" class="b-title" font-size="12">Android BLE App</text>
+  <text x="113" y="176" text-anchor="middle" class="b-sub" font-size="10.5">Native Kotlin/Java APK</text>
+
+  <rect x="30" y="202" width="166" height="48" rx="6" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.4"/>
+  <text x="113" y="223" text-anchor="middle" class="b-title" font-size="12">Simplicity Connect</text>
+  <text x="113" y="240" text-anchor="middle" class="b-sub" font-size="10.5">GATT Debug Client</text>
+
+  <!-- BLE Link -->
+  <line x1="212" y1="148" x2="292" y2="148" stroke="#1D4ED8" stroke-width="2" marker-start="url(#arr-blue)" marker-end="url(#arr-blue)"/>
+  <text x="252" y="135" text-anchor="middle" class="lbl c-blue" font-size="11">BLE GATT</text>
+  <text x="252" y="164" text-anchor="middle" class="b-sub" font-size="10">Write / Notify</text>
+
+  <!-- 2. MCU1: ESP32-WROOM-32D -->
+  <rect x="294" y="16" width="268" height="296" rx="8" fill="#EFF6FF" stroke="#1E40AF" stroke-width="2"/>
+  <rect x="294" y="16" width="268" height="42" rx="8" fill="#1E40AF"/>
+  <rect x="294" y="46" width="268" height="12" fill="#1E40AF"/>
+  <text x="428" y="34" text-anchor="middle" class="b-hdr" font-size="13">MCU1: ESP32-WROOM-32D</text>
+  <text x="428" y="50" text-anchor="middle" class="b-hdr-sub" font-size="10.5">ESP-IDF v5.x | FreeRTOS StaticTask</text>
+
+  <rect x="310" y="72" width="236" height="62" rx="6" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.3"/>
+  <text x="428" y="92" text-anchor="middle" class="b-title" font-size="12">NimBLE GATT Peripheral</text>
+  <text x="428" y="109" text-anchor="middle" class="b-mono" font-size="10.5">LAUNDRY_BLE (128-bit UUID)</text>
+  <text x="428" y="124" text-anchor="middle" class="b-sub" font-size="10">StaticQueue IPC (depth = 4)</text>
+
+  <rect x="310" y="148" width="236" height="68" rx="6" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.3"/>
+  <text x="428" y="168" text-anchor="middle" class="b-title" font-size="12">Shared Core Library (C99)</text>
+  <text x="428" y="185" text-anchor="middle" class="b-mono" font-size="10.5">ble_cmd_parser + master_session</text>
+  <text x="428" y="202" text-anchor="middle" class="b-sub" font-size="10.5">spi_proto (CRC-16, Retry, Fault Inject)</text>
+
+  <rect x="310" y="230" width="236" height="68" rx="6" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.3"/>
+  <text x="428" y="250" text-anchor="middle" class="b-title" font-size="12">VSPI Master (SPI3_HOST, DMA)</text>
+  <text x="428" y="267" text-anchor="middle" class="b-sub" font-size="10.5">Mode 0, 250 kHz | TX/RX RB 128B</text>
+  <text x="428" y="284" text-anchor="middle" class="b-mono" font-size="10.5">CS=GPIO5 (60us) | RDY=GPIO17 EXTI</text>
+
+  <!-- 3 Separate Accurate Bus Lines (168px wide gap: 562..730!) -->
+  <line x1="564" y1="108" x2="728" y2="108" stroke="#1E293B" stroke-width="2" marker-start="url(#arr-dark)" marker-end="url(#arr-dark)"/>
+  <text x="646" y="88" text-anchor="middle" class="lbl" font-size="11">SPI Mode 0 (250 kHz)</text>
+  <text x="646" y="102" text-anchor="middle" class="b-mono" font-size="9.8">SCK / MOSI / MISO / CS</text>
+
+  <line x1="728" y1="184" x2="564" y2="184" stroke="#B91C1C" stroke-width="2" marker-end="url(#arr-red)"/>
+  <text x="646" y="168" text-anchor="middle" class="lbl c-red" font-size="11">SLAVE_RDY (EXTI)</text>
+  <text x="646" y="180" text-anchor="middle" class="b-mono c-red" font-size="9.8">PB0 → GPIO17</text>
+
+  <line x1="564" y1="264" x2="728" y2="264" stroke="#B45309" stroke-width="1.8" stroke-dasharray="6,3" marker-end="url(#arr-amber)"/>
+  <text x="646" y="248" text-anchor="middle" class="lbl c-amber" font-size="10.5">Nguồn 5V (ESP32 → STM32)</text>
+  <text x="646" y="279" text-anchor="middle" class="b-sub" font-size="10">Chung GND (không chập 3.3V)</text>
+
+  <!-- 3. MCU2: STM32F103C8T6 -->
+  <rect x="730" y="16" width="268" height="296" rx="8" fill="#F0FDFA" stroke="#0F766E" stroke-width="2"/>
+  <rect x="730" y="16" width="268" height="42" rx="8" fill="#0F766E"/>
+  <rect x="730" y="46" width="268" height="12" fill="#0F766E"/>
+  <text x="864" y="34" text-anchor="middle" class="b-hdr" font-size="13">MCU2: STM32F103C8T6</text>
+  <text x="864" y="50" text-anchor="middle" class="b-hdr-sub" font-size="10.5">72 MHz | 100% Bare-metal C99 (CMSIS)</text>
+
+  <rect x="746" y="72" width="236" height="62" rx="6" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.3"/>
+  <text x="864" y="92" text-anchor="middle" class="b-title" font-size="12">SPI1 Slave ISR + EXTI4 (PA4)</text>
+  <text x="864" y="109" text-anchor="middle" class="b-mono" font-size="10.5">RX RingBuffer 128B (127B usable)</text>
+  <text x="864" y="124" text-anchor="middle" class="b-sub" font-size="10">PB0 SLAVE_RDY | HW NSS</text>
+
+  <rect x="746" y="148" width="236" height="68" rx="6" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.3"/>
+  <text x="864" y="168" text-anchor="middle" class="b-title" font-size="12">Shared Core Library (C99)</text>
+  <text x="864" y="185" text-anchor="middle" class="b-mono" font-size="10.5">slave_handler (CRC-16 + Idemp)</text>
+  <text x="864" y="202" text-anchor="middle" class="b-sub" font-size="10.5">laundry_ctrl (2× FSM + Timer)</text>
+
+  <rect x="746" y="230" width="236" height="68" rx="6" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.3"/>
+  <text x="864" y="250" text-anchor="middle" class="b-title" font-size="12">BSP Drivers (Zero-malloc/float)</text>
+  <text x="864" y="267" text-anchor="middle" class="b-sub" font-size="10.5">SysTick 1ms | RGB Mux 0.5ms | SW</text>
+  <text x="864" y="284" text-anchor="middle" class="b-mono" font-size="10.5">OLED Soft-I2C (4 FPS) | USART1</text>
+
+  <!-- 4. PERIPHERALS -->
+  <line x1="1000" y1="68" x2="1056" y2="68" stroke="#0F766E" stroke-width="1.8" marker-start="url(#arr-teal)" marker-end="url(#arr-teal)"/>
+  <rect x="1058" y="24" width="174" height="84" rx="7" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.6"/>
+  <text x="1145" y="46" text-anchor="middle" class="b-title c-teal" font-size="12">MÁY GIẶT 1 (M1)</text>
+  <text x="1145" y="66" text-anchor="middle" class="b-mono" font-size="10.5">RGB1: PB12/13/14</text>
+  <text x="1145" y="84" text-anchor="middle" class="b-mono" font-size="10.5">SW1: PA8 (Pull-Up)</text>
+  <text x="1145" y="99" text-anchor="middle" class="b-sub" font-size="9.5">LED Common Anode</text>
+
+  <line x1="1000" y1="166" x2="1056" y2="166" stroke="#0F766E" stroke-width="1.8" marker-start="url(#arr-teal)" marker-end="url(#arr-teal)"/>
+  <rect x="1058" y="124" width="174" height="84" rx="7" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.6"/>
+  <text x="1145" y="146" text-anchor="middle" class="b-title c-teal" font-size="12">MÁY GIẶT 2 (M2)</text>
+  <text x="1145" y="166" text-anchor="middle" class="b-mono" font-size="10.5">RGB2: PB5/8/9</text>
+  <text x="1145" y="184" text-anchor="middle" class="b-mono" font-size="10.5">SW2: PB15 (Pull-Up)</text>
+  <text x="1145" y="199" text-anchor="middle" class="b-sub" font-size="9.5">LED Common Anode</text>
+
+  <line x1="1000" y1="264" x2="1056" y2="264" stroke="#0F766E" stroke-width="1.8" marker-end="url(#arr-teal)"/>
+  <rect x="1058" y="224" width="174" height="84" rx="7" fill="#FFFFFF" stroke="#475569" stroke-width="1.6"/>
+  <text x="1145" y="246" text-anchor="middle" class="b-title" font-size="12">OLED SSD1306</text>
+  <text x="1145" y="266" text-anchor="middle" class="b-mono" font-size="10.5">128×64 (I2C 0x3C)</text>
+  <text x="1145" y="284" text-anchor="middle" class="b-mono" font-size="10.5">PB6 (SCL) / PB7 (SDA)</text>
+  <text x="1145" y="299" text-anchor="middle" class="b-sub" font-size="9.5">Soft-I2C Open-Drain</text>
+
+  <!-- 5. DUAL CONSOLE & VERIFICATION -->
+  <line x1="428" y1="312" x2="428" y2="368" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+  <text x="438" y="346" class="b-sub" font-size="10">USB-UART0 (115200 bps)</text>
+
+  <line x1="864" y1="312" x2="864" y2="368" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+  <text x="874" y="346" class="b-sub" font-size="10">PA9 → USB-TTL (115200 bps)</text>
+
+  <rect x="294" y="370" width="268" height="62" rx="7" fill="#F8FAFC" stroke="#475569" stroke-width="1.6"/>
+  <text x="428" y="394" text-anchor="middle" class="b-title" font-size="12">PC Console 1 (MCU1 Log)</text>
+  <text x="428" y="414" text-anchor="middle" class="b-sub" font-size="10.5">Hex TX/RX, SLAVE_RDY, RTT, Retry</text>
+
+  <rect x="730" y="370" width="268" height="62" rx="7" fill="#F8FAFC" stroke="#475569" stroke-width="1.6"/>
+  <text x="864" y="394" text-anchor="middle" class="b-title" font-size="12">PC Console 2 (MCU2 Log)</text>
+  <text x="864" y="414" text-anchor="middle" class="b-sub" font-size="10.5">Hex RX/ACK, [IDEMP], [BTN], OVF</text>
+
+  <polyline points="428,432 428,456 646,456" fill="none" stroke="#B45309" stroke-width="1.6"/>
+  <polyline points="864,432 864,456 646,456" fill="none" stroke="#B45309" stroke-width="1.6"/>
+  <line x1="646" y1="456" x2="646" y2="478" stroke="#B45309" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+
+  <rect x="340" y="480" width="612" height="58" rx="7" fill="#FFFBEB" stroke="#B45309" stroke-width="1.6"/>
+  <text x="646" y="503" text-anchor="middle" class="b-title c-amber" font-size="12.5">Tầng Kiểm Thử Tự Động 2 Cấp Độ (Host &amp; HIL)</text>
+  <text x="646" y="523" text-anchor="middle" class="b-sub" font-size="11">Host C99 Unit + Wire-Calc + Python Golden-Model (122/122 PASS) | HIL Dual-Console (hil_test_runner.py)</text>
+
+</svg>

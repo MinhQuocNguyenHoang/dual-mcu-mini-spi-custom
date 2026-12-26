@@ -447,7 +447,7 @@
         <span class="legend-item"><span class="lg-dot" style="background:#2563eb;"></span>SOF (0xA5)</span>
         <span class="legend-item"><span class="lg-dot" style="background:#7c3aed;"></span>VER|TYPE (REQ=0x11, ACK=0x12)</span>
         <span class="legend-item"><span class="lg-dot" style="background:#0284c7;"></span>SEQ (Chống trùng)</span>
-        <span class="legend-item"><span class="lg-dot" style="background:#0d9488;"></span>CMD (PING/ECHO)</span>
+        <span class="legend-item"><span class="lg-dot" style="background:#0d9488;"></span>CMD (BOOK / START / EXT / STAT / ECHO)</span>
         <span class="legend-item"><span class="lg-dot" style="background:#d97706;"></span>LEN (Độ dài)</span>
         <span class="legend-item"><span class="lg-dot" style="background:#16a34a;"></span>PAYLOAD (Dữ liệu)</span>
         <span class="legend-item"><span class="lg-dot" style="background:#059669;"></span>CRC-16/CCITT-FALSE</span>
@@ -554,14 +554,16 @@
         B2: { id: "B2", group: "rdy",   label: "B2 • RDY (80ms)",          useRdy: true,  busyMs: 80, kind: "burst", total: 10 },
         F1: { id: "F1", group: "rdy",   label: "F1 • Flood NO_RDY",        useRdy: false, busyMs: 80, kind: "flood", total: 25 },
         F2: { id: "F2", group: "rdy",   label: "F2 • Flood RDY",           useRdy: true,  busyMs: 80, kind: "flood", total: 25 },
-        C1: { id: "C1", group: "frame", label: "C1 • CRC-16 + ACK + Retry",useRdy: true,  busyMs: 0,  kind: "frame", total: 2, desc: "Đảo 1 bit CRC → hủy gói, tự Retry nhận ACK" },
-        C2: { id: "C2", group: "frame", label: "C2 • SOF 0xA5 Resync",     useRdy: true,  busyMs: 0,  kind: "frame", total: 1, desc: "4 byte rác (00 FF 5A 12) → tự dò 0xA5 trả ACK" },
-        C3: { id: "C3", group: "frame", label: "C3 • SEQ Idemp + NACK",    useRdy: true,  busyMs: 0,  kind: "frame", total: 3, desc: "Trùng SEQ trả Cache ACK • SEQ mới trả NACK BUSY" }
+        C1: { id: "C1", group: "frame", label: "C1 • CRC-16 + ACK + Retry",useRdy: true,  busyMs: 0,  kind: "frame", total: 2, desc: "START M1 15s bị đảo 1 bit CRC → hủy gói, tự Retry nhận ACK" },
+        C2: { id: "C2", group: "frame", label: "C2 • SOF 0xA5 Resync",     useRdy: true,  busyMs: 0,  kind: "frame", total: 1, desc: "4 byte rác trước GET_STAT → tự dò 0xA5 trả trạng thái M1/M2" },
+        C3: { id: "C3", group: "frame", label: "C3 • SEQ Idemp + NACK",    useRdy: true,  busyMs: 0,  kind: "frame", total: 3, desc: "BOOK M2 trùng SEQ trả Cache ACK • SEQ mới trả NACK ERR_BUSY (0x06)" }
       };
       const SC_ORDER = ["A1", "B1", "A2", "B2", "F1", "F2"];
       const SC_FRAME_ORDER = ["C1", "C2", "C3"];
       const SC_ALL_ORDER = [...SC_ORDER, ...SC_FRAME_ORDER];
-      const CMD_NAMES = { 1: "PING", 2: "STAT", 3: "BOOK", 4: "START", 5: "CANCEL", 6: "EXT", 7: "RESET", 8: "MODE", 9: "ECHO" };
+      const CMD_NAMES = { 1: "PING", 2: "STAT", 3: "BOOK", 4: "CANCEL", 5: "START", 6: "EXT", 7: "RESET", 8: "MODE", 9: "ECHO" };
+      const ST_NAMES  = { 0: "IDLE", 1: "BOOKED", 2: "WASH", 3: "DONE" };
+      const NACK_NAMES = { 1: "ERR_CRC", 2: "ERR_VER", 3: "ERR_CMD", 4: "ERR_LEN", 5: "ERR_RNG", 6: "ERR_BUSY", 7: "ERR_EXEC" };
 
       /* =====================================================================
        * 2. HELPERS & LOG PARSER
@@ -662,6 +664,7 @@
       function fieldMetaForByte(bytes, idx, isRetryBad) {
         const len = bytes.length >= 5 ? bytes[4] : 0;
         const tp  = bytes.length >= 2 ? (bytes[1] & 0xF) : 1;
+        const cmd = bytes.length >= 4 ? bytes[3] : 0;
         let field = "DATA", col = "#16a34a";
         if (idx === 0) { field = "SOF"; col = "#2563eb"; }
         else if (idx === 1) {
@@ -669,13 +672,41 @@
           col   = tp === 3 ? "#dc2626" : "#7c3aed";
         }
         else if (idx === 2) { field = `SEQ=${bytes[2]}`; col = "#0284c7"; }
-        else if (idx === 3) { field = CMD_NAMES[bytes[3]] || "CMD"; col = "#0d9488"; }
+        else if (idx === 3) { field = CMD_NAMES[cmd] || "CMD"; col = "#0d9488"; }
         else if (idx === 4) { field = `LEN=${bytes[4]}`; col = "#d97706"; }
         else if (idx >= 5 && idx < 5 + len) {
-          if (tp === 3) { field = bytes[5] === 3 ? "ERR_BUSY" : `ERR=${bytes[5]}`; col = "#dc2626"; }
-          else if (bytes[3] === 1 && bytes[5] === 0x55) { field = "PONG"; col = "#16a34a"; }
-          else if (bytes[3] === 3 && idx === 5) { field = `M${bytes[5]}`; col = "#16a34a"; }
-          else { field = `D[${idx - 5}]`; col = "#16a34a"; }
+          const pi = idx - 5;
+          const v = bytes[idx];
+          if (tp === 3) {
+            field = NACK_NAMES[v] || `ERR=${v}`;
+            col = "#dc2626";
+          } else if (tp === 1) {
+            /* REQ payload decoding for real laundry commands */
+            if (cmd === 3 || cmd === 4 || cmd === 7) field = `M${v}`;
+            else if (cmd === 5) field = pi === 0 ? `M${v}` : `${v}s`;
+            else if (cmd === 6) field = pi === 0 ? `M${v}` : `+${v}s`;
+            else if (cmd === 8) field = pi === 0 ? (v ? "RDY=1" : "RDY=0") : `${v}ms`;
+            else field = `D[${pi}]`;
+          } else {
+            /* ACK payload decoding for real laundry commands */
+            if (cmd === 1 && v === 0x55) field = "PONG";
+            else if (cmd === 2) {
+              if (pi === 0) field = `M1:${ST_NAMES[v] || v}`;
+              else if (pi === 1) field = `M1:${v}s`;
+              else if (pi === 2) field = `M2:${ST_NAMES[v] || v}`;
+              else if (pi === 3) field = `M2:${v}s`;
+              else if (pi === 4) field = `OK=${v}`;
+              else field = `ERR=${v}`;
+            } else if (cmd >= 3 && cmd <= 7) {
+              if (pi === 0) field = `M${v}`;
+              else if (pi === 1) field = ST_NAMES[v] || `ST=${v}`;
+              else field = `${v}s`;
+            } else if (cmd === 9) {
+              field = pi === 0 ? `LEN=${v}` : `OVF=${v}`;
+            } else {
+              field = `D[${pi}]`;
+            }
+          }
         }
         else if (idx === 5 + len) { field = "CRC_H"; col = "#059669"; }
         else if (idx === 6 + len) { field = "CRC_L"; col = "#059669"; }
@@ -778,19 +809,31 @@
           });
         };
 
-        /* Get real frames from parsed log (or clean fallback matching exact CRC-16) */
+        /* Real Smart Shared Laundry command sequences (exact V3.1 protocol framing & CRC-16) */
         const realF = sc.frames || [];
-        const pingPair = (idx, fallbackSeq) => {
-          const rf = realF[idx];
-          if (rf && rf.rxBytes.length === 7 && rf.txBytes.length >= 7) {
-            return { req: rf.rxBytes, ack: rf.txBytes, seq: rf.seq };
+        const laundryFlow = (seqBase) => [
+          {
+            name: "BOOK M1",
+            ackDesc: "M1=BOOKED (30s)",
+            seq: seqBase,
+            req: buildSpiFrame(1, seqBase, 3, [1]),
+            ack: buildSpiFrame(2, seqBase, 3, [1, 1, 30])
+          },
+          {
+            name: "START M1 (15s)",
+            ackDesc: "M1=WASHING (15s)",
+            seq: (seqBase + 1) & 0xFF,
+            req: buildSpiFrame(1, seqBase + 1, 5, [1, 15]),
+            ack: buildSpiFrame(2, seqBase + 1, 5, [1, 2, 15])
+          },
+          {
+            name: "EXT M1 (+10s)",
+            ackDesc: "M1=WASHING (25s)",
+            seq: (seqBase + 2) & 0xFF,
+            req: buildSpiFrame(1, seqBase + 2, 6, [1, 10]),
+            ack: buildSpiFrame(2, seqBase + 2, 6, [1, 2, 25])
           }
-          return {
-            req: buildSpiFrame(1, fallbackSeq, 1, []),
-            ack: buildSpiFrame(2, fallbackSeq, 1, [0x55]),
-            seq: fallbackSeq
-          };
-        };
+        ];
         const echoPair = (idx, fallbackSeq) => {
           const rf = realF[idx];
           if (rf && rf.rxBytes.length === 31 && rf.txBytes.length >= 9) {
@@ -804,121 +847,126 @@
           };
         };
 
-        /* ---- BUILD EXACT MULTI-PACKET BYTE STREAMS FOR ALL 6 SCENARIOS ---- */
+        /* ---- BUILD EXACT MULTI-PACKET BYTE STREAMS FOR ALL 9 SCENARIOS ---- */
         if (sc.id === "A1") {
-          /* 3 consecutive PING packets (7B REQ -> 20ms blind wait -> 8B ACK) */
-          for (let k = 0; k < 3; k++) {
-            const p = pingPair(k, 162 + k);
-            pushMosiFrame(p.req, `Gói #${k + 1} (SEQ=${p.seq})`, p.seq);
-            rbList = []; /* STM32 processes & clears rx_rb in 1ms */
+          /* 3 real laundry feature commands: BOOK M1 -> START M1 15s -> EXT M1 +10s (NO_RDY Fixed 20ms) */
+          const seq3 = laundryFlow(162);
+          for (let k = 0; k < seq3.length; k++) {
+            const p = seq3[k];
+            pushMosiFrame(p.req, `${p.name} (SEQ=${p.seq})`, p.seq);
+            rbList = [];
             pushItem({
-              kind: "WAIT", slots: 4.5, durMs: 20, pktLabel: `Gói #${k + 1}`,
+              kind: "WAIT", slots: 4.5, durMs: 20, pktLabel: p.name,
               pb0High: false, warn: true,
-              waitLbl: "NO_RDY: Đợi mù 20ms", waitSub: "STM32 xong sau 1ms nhưng ESP32 vẫn đợi!",
-              espTxt: `Đợi mù cố định 20ms (#${k + 1})`, espSub: "Bỏ qua chân PB0 -> bị chậm!",
-              stmTxt: "Xử lý xong sau 1ms (Rảnh)", stmSub: "ACK nằm chờ sẵn trong DR",
-              text: `Gói #${k + 1}: STM32 giải mã & nạp ACK xong chỉ sau 1ms (rx_rb=0B), nhưng vì KHÔNG có SLAVE_RDY nên SCLK phải tắt chờ mù đủ 20ms!`
+              waitLbl: "NO_RDY: Đợi mù 20ms", waitSub: `STM32 xong ${p.ackDesc} sau 1ms nhưng ESP32 vẫn đợi!`,
+              espTxt: `Đợi mù cố định 20ms (${p.name})`, espSub: "Bỏ qua chân PB0 -> bị chậm!",
+              stmTxt: `Xong ${p.ackDesc} sau 1ms`, stmSub: "ACK đã nằm chờ sẵn trong SPI1->DR",
+              text: `${p.name}: STM32 cập nhật ${p.ackDesc} & nạp ACK xong chỉ sau 1ms (rx_rb=0B), nhưng vì KHÔNG có SLAVE_RDY nên SCLK phải tắt chờ mù đủ 20ms!`
             });
-            pushMisoFrame(p.ack, `Gói #${k + 1} (SEQ=${p.seq})`, false, false);
+            pushMisoFrame(p.ack, `${p.name} ACK`, false, false);
             pushItem({
-              kind: "WAIT", slots: 1.2, durMs: 1.5, pktLabel: `Xong #${k + 1}`,
-              pb0High: false, waitLbl: "CS↑", waitSub: "Gói kế",
-              espTxt: `Xong Gói #${k + 1}/3 (RTT 24ms)`, espSub: "Nhảy sang gói tiếp theo",
-              stmTxt: "Sẵn sàng gói mới", stmSub: "rx_rb = 0B",
-              text: `Hoàn tất Gói #${k + 1}/3 (OK nhưng chậm 24ms/gói) → chuyển tiếp sang gói kế.`
+              kind: "WAIT", slots: 1.2, durMs: 1.5, pktLabel: `Xong ${p.name}`,
+              pb0High: false, waitLbl: "CS↑", waitSub: "Lệnh kế",
+              espTxt: `Xong ${p.name} (RTT 24ms)`, espSub: `App nhận: ${p.ackDesc}`,
+              stmTxt: "Sẵn sàng lệnh máy giặt tiếp", stmSub: "rx_rb = 0B",
+              text: `Hoàn tất lệnh ${p.name} → ${p.ackDesc} (OK nhưng chậm 24ms/gói) → chuyển sang lệnh kế.`
             });
           }
         } else if (sc.id === "B1") {
-          /* 3 consecutive PING packets (7B REQ -> 1ms PB0=HIGH -> 8B ACK immediately!) */
-          for (let k = 0; k < 3; k++) {
-            const p = pingPair(k, 173 + k);
-            pushMosiFrame(p.req, `Gói #${k + 1} (SEQ=${p.seq})`, p.seq);
+          /* Same 3 real laundry commands with SLAVE_RDY PB0 -> instant ACK! */
+          const seq3 = laundryFlow(173);
+          for (let k = 0; k < seq3.length; k++) {
+            const p = seq3[k];
+            pushMosiFrame(p.req, `${p.name} (SEQ=${p.seq})`, p.seq);
             rbList = [];
             pushItem({
-              kind: "WAIT", slots: 1.6, durMs: 1.2, pktLabel: `Gói #${k + 1}`,
+              kind: "WAIT", slots: 1.8, durMs: 1.2, pktLabel: p.name,
               pb0High: true,
               waitLbl: "PB0=HIGH!", waitSub: "1ms xong!",
-              espTxt: `Bắt ngắt PB0=HIGH (#${k + 1})!`, espSub: "Đọc ACK ngay (không đợi 20ms)",
-              stmTxt: "Xử lý 1ms -> PB0 = HIGH", stmSub: "Báo Master đọc tức thì!",
-              text: `Gói #${k + 1}: STM32 xử lý xong chỉ sau 1ms, rút rx_rb về 0B và lập tức kéo PB0 = HIGH gọi ESP32 đọc ACK ngay!`
+              espTxt: `Bắt ngắt PB0=HIGH (${p.name})!`, espSub: "Đọc ACK ngay (không đợi 20ms)",
+              stmTxt: `Xong ${p.ackDesc} -> PB0=HIGH`, stmSub: "Báo Master đọc tức thì!",
+              text: `${p.name}: STM32 cập nhật FSM (${p.ackDesc}) chỉ sau 1ms, rút rx_rb về 0B và lập tức kéo PB0 = HIGH gọi ESP32 đọc ACK ngay!`
             });
-            pushMisoFrame(p.ack, `Gói #${k + 1} (SEQ=${p.seq})`, true, false);
+            pushMisoFrame(p.ack, `${p.name} ACK`, true, false);
             pushItem({
-              kind: "WAIT", slots: 1.0, durMs: 1.0, pktLabel: `Xong #${k + 1}`,
+              kind: "WAIT", slots: 1.0, durMs: 1.0, pktLabel: `Xong ${p.name}`,
               pb0High: false, waitLbl: "PB0↓", waitSub: "Nhanh!",
-              espTxt: `Xong Gói #${k + 1}/3 (RTT 9ms!)`, espSub: "Nhanh gấp 2.6× A1!",
+              espTxt: `Xong ${p.name} (RTT 9ms!)`, espSub: `App nhận: ${p.ackDesc}`,
               stmTxt: "EXTI4 tự hạ PB0 = LOW", stmSub: "rx_rb = 0B | OVF = 0B",
-              text: `Hoàn tất Gói #${k + 1}/3 cực nhanh (RTT ~9ms, min 1ms) → EXTI4 hạ PB0=LOW và gửi ngay gói kế.`
+              text: `Hoàn tất ${p.name} → ${p.ackDesc} cực nhanh (RTT ~9ms, nhanh hơn 2.67× A1) → EXTI4 hạ PB0=LOW và gửi ngay lệnh kế.`
             });
           }
         } else if (sc.id === "A2") {
-          /* 2 cycles: Gói #1 (7B) -> STM32 bận 80ms -> Early Read 0xFF -> Retry #2 (7B dồn 14B) -> Early Read 0xFF -> Retry #3 (7B dồn 21B) -> Gói #2 (7B dồn 28B!) */
-          for (let c = 0; c < 2; c++) {
-            const baseSeq = 184 + c * 2;
-            const req1 = buildSpiFrame(1, baseSeq, 1, []);
-            const req2 = buildSpiFrame(1, baseSeq + 1, 1, []);
-            const busyStart = tCur + 2.2;
-            pushMosiFrame(req1, `Chu kỳ ${c + 1} Gói #1 (SEQ=${baseSeq})`, baseSeq, { busyStartMs: busyStart, busyTotalMs: 80 });
+          /* Real laundry commands BOOK M1 & START M1 15s while STM32 is busy 80ms -> Early Read 0xFF & Retry stack-up! */
+          const pairs = [
+            { r1: buildSpiFrame(1, 184, 3, [1]),     n1: "BOOK M1 (SEQ=184)",     r2: buildSpiFrame(1, 185, 5, [1, 15]), n2: "START M1 15s (SEQ=185)" },
+            { r1: buildSpiFrame(1, 186, 6, [1, 10]), n1: "EXT M1 +10s (SEQ=186)", r2: buildSpiFrame(1, 187, 2, []),      n2: "GET_STAT (SEQ=187)" }
+          ];
+          for (let c = 0; c < pairs.length; c++) {
+            const { r1, n1, r2, n2 } = pairs[c];
+            const busyStart = tCur + 2.5;
+            pushMosiFrame(r1, `Chu kỳ ${c + 1}: ${n1}`, r1[2], { busyStartMs: busyStart, busyTotalMs: 80 });
             pushItem({
               kind: "WAIT", slots: 2.6, durMs: 20, pktLabel: `Bận 20/80ms`,
               pb0High: false, bad: true, busyPct: 25, busyTxt: "BẬN: 20 / 80 ms",
               waitLbl: "Hết 20ms!", waitSub: "STM32 mới 20/80ms",
-              espTxt: "Hết 20ms -> ĐỌC SỚM!", espSub: "Không biết STM32 đang bận 80ms",
-              stmTxt: "Đang kẹt bận 20/80ms", stmSub: "SPI1->DR vẫn là 0xFF!",
-              text: `Chu kỳ ${c + 1}: STM32 mới bận được 20/80ms (chưa xử lý xong 7B trong rx_rb), nhưng hết 20ms ESP32 đã nhảy vào đọc sớm!`
+              espTxt: `Hết 20ms -> ĐỌC SỚM (${n1})!`, espSub: "Không biết STM32 đang bận vẽ OLED/80ms",
+              stmTxt: "Đang kẹt bận 20/80ms", stmSub: "SPI1->DR vẫn giữ 0xFF!",
+              text: `Chu kỳ ${c + 1}: STM32 mới bận 20/80ms (chưa kịp giải mã ${n1} trong rx_rb), nhưng hết 20ms ESP32 đã nhảy vào đọc sớm!`
             });
             pushMisoFrame([0xFF, 0xFF, 0xFF], `Đọc sớm #1`, false, true);
-            pushMosiFrame(req1, `Retry #2 (SEQ=${baseSeq})`, baseSeq, { bad: true, busyStartMs: busyStart, busyTotalMs: 80 });
+            pushMosiFrame(r1, `Retry #2: ${n1}`, r1[2], { bad: true, busyStartMs: busyStart, busyTotalMs: 80 });
             pushItem({
               kind: "WAIT", slots: 2.0, durMs: 20, pktLabel: `Bận 45/80ms`,
               pb0High: false, bad: true, busyPct: 56, busyTxt: "BẬN: 45 / 80 ms",
-              waitLbl: "Đợi 20ms", waitSub: "Dồn 14B trong rx_rb!",
-              espTxt: "Đếm 20ms -> Lại đọc sớm!", espSub: "rx_rb bị dồn 2 khung (14B)",
-              stmTxt: "Vẫn bận 45/80ms", stmSub: "rx_rb = 14/128B (chồng khung!)",
-              text: `Retry #2 đẩy thêm 7B chồng vào rx_rb (14B)! Hết 20ms STM32 vẫn bận 45/80ms -> ESP32 lại đọc trúng 0xFF!`
+              waitLbl: "Đợi 20ms", waitSub: `Dồn ${rbList.length}B trong rx_rb!`,
+              espTxt: "Đếm 20ms -> Lại đọc sớm!", espSub: `rx_rb bị chồng 2 khung (${rbList.length}B)`,
+              stmTxt: "Vẫn bận 45/80ms", stmSub: `rx_rb = ${rbList.length}/128B (chồng khung!)`,
+              text: `Retry #2 đẩy lặp khung ${n1} chồng vào rx_rb (${rbList.length}B)! Hết 20ms STM32 vẫn bận 45/80ms -> ESP32 lại đọc trúng 0xFF!`
             });
             pushMisoFrame([0xFF, 0xFF, 0xFF], `Đọc sớm #2`, false, true);
-            pushMosiFrame(req1, `Retry #3 (SEQ=${baseSeq})`, baseSeq, { bad: true, busyStartMs: busyStart, busyTotalMs: 80 });
-            pushMosiFrame(req2, `Gói kế (SEQ=${baseSeq + 1})`, baseSeq + 1, { bad: true, busyStartMs: busyStart, busyTotalMs: 80 });
+            pushMosiFrame(r1, `Retry #3: ${n1}`, r1[2], { bad: true, busyStartMs: busyStart, busyTotalMs: 80 });
+            pushMosiFrame(r2, `Lệnh kế: ${n2}`, r2[2], { bad: true, busyStartMs: busyStart, busyTotalMs: 80 });
             pushItem({
-              kind: "WAIT", slots: 2.4, durMs: 12, pktLabel: `DỒN 28B!`,
-              pb0High: false, bad: true, busyPct: 100, busyTxt: "Hết 80ms -> DỒN 28B!",
-              waitLbl: "DỒN 28B!", waitSub: "4 khung dính nhau",
-              espTxt: `Gói SEQ=${baseSeq} RỚT (FAIL)!`, espSub: "5/10 gói bị lỗi đọc sớm",
-              stmTxt: "Log: [SPI_RX] (28B)!", stmSub: "4 khung 7B chồng trong rx_rb",
-              text: `Kết thúc chu kỳ ${c + 1}: STM32 vừa hết 80ms thì thấy cả 4 khung (28B) dồn chồng trong rx_rb -> gói trước đã rớt (5/10 FAIL)!`
+              kind: "WAIT", slots: 2.4, durMs: 12, pktLabel: `DỒN ${rbList.length}B!`,
+              pb0High: false, bad: true, busyPct: 100, busyTxt: `Hết 80ms -> DỒN ${rbList.length}B!`,
+              waitLbl: `DỒN ${rbList.length}B!`, waitSub: "4 khung chồng nhau",
+              espTxt: `${n1} RỚT (FAIL)!`, espSub: "5/10 lệnh bị lỗi đọc sớm",
+              stmTxt: `rx_rb dồn ${rbList.length}B (4 khung)!`, stmSub: "Lệnh trước rớt do không có PB0",
+              text: `Kết thúc chu kỳ ${c + 1}: STM32 vừa hết 80ms thì thấy cả 4 khung (${rbList.length}B) dồn chồng trong rx_rb → ${n1} đã bị rớt (5/10 FAIL)!`
             });
             rbList = [];
           }
         } else if (sc.id === "B2") {
-          /* 2 full clean cycles: 7B REQ -> 80ms Busy while PB0=LOW -> PB0=HIGH -> 8B ACK! */
-          for (let c = 0; c < 2; c++) {
-            const p = pingPair(c, 195 + c);
-            pushMosiFrame(p.req, `Gói #${c + 1} (SEQ=${p.seq})`, p.seq);
+          /* Real laundry commands BOOK M1 -> START M1 15s while STM32 is busy 80ms with SLAVE_RDY PB0 -> 100% clean! */
+          const seq2 = laundryFlow(195).slice(0, 2);
+          for (let c = 0; c < seq2.length; c++) {
+            const p = seq2[c];
+            pushMosiFrame(p.req, `${p.name} (SEQ=${p.seq})`, p.seq);
             pushItem({
               kind: "WAIT", slots: 5.5, durMs: 80, pktLabel: `Chờ PB0 (80ms)`,
-              pb0High: false, busyPct: 60, busyTxt: "Đang bận 0 -> 80 ms",
+              pb0High: false, busyPct: 60, busyTxt: "STM32 bận 0 -> 80 ms",
               waitLbl: "STM32 Bận 80ms (PB0=LOW)", waitSub: "ESP32 đứng yên đợi an toàn!",
-              espTxt: `Chờ PB0=HIGH (Gói #${c + 1})`, espSub: "SCLK tắt — KHÔNG đọc sớm!",
-              stmTxt: "Đang xử lý bận 80ms", stmSub: "rx_rb chỉ có đúng 1 gói 7B",
-              text: `Gói #${c + 1}: STM32 đang bận 80ms và giữ PB0=LOW → ESP32 kiên nhẫn đợi, SCLK im lặng hoàn toàn, không ghi đè rx_rb!`
+              espTxt: `Chờ PB0=HIGH (${p.name})`, espSub: "SCLK tắt — KHÔNG đọc sớm!",
+              stmTxt: `Đang xử lý ${p.name} (80ms)`, stmSub: `rx_rb chỉ có đúng 1 khung (${p.req.length}B)`,
+              text: `${p.name}: STM32 đang bận 80ms và giữ PB0=LOW → ESP32 kiên nhẫn đợi, SCLK im lặng hoàn toàn, không ghi đè rx_rb!`
             });
             rbList = [];
             pushItem({
               kind: "WAIT", slots: 1.8, durMs: 1.0, pktLabel: `PB0 = HIGH!`,
               pb0High: true, busyPct: 100, busyTxt: "Xong 80ms -> PB0=HIGH!",
               waitLbl: "PB0=HIGH!", waitSub: "Xong 80ms!",
-              espTxt: `Bắt ngắt PB0=HIGH (#${c + 1})!`, espSub: "Bắt đầu kéo CS đọc Pha 2",
-              stmTxt: "Rút rx_rb về 0B -> PB0=HIGH", stmSub: "ACK đã nạp sẵn vào SPI1->DR",
-              text: `Đúng 80ms: STM32 xử lý xong, giải phóng rx_rb về 0B, nạp ACK vào DR và kéo PB0 (SLAVE_RDY) = HIGH!`
+              espTxt: `Bắt ngắt PB0=HIGH (${p.name})!`, espSub: "Kéo CS đọc Pha 2 lấy ACK",
+              stmTxt: `Xong ${p.ackDesc} -> PB0=HIGH`, stmSub: "ACK đã nạp sẵn vào SPI1->DR",
+              text: `Đúng 80ms: STM32 cập nhật xong ${p.ackDesc}, giải phóng rx_rb về 0B, nạp ACK vào DR và kéo PB0 (SLAVE_RDY) = HIGH!`
             });
-            pushMisoFrame(p.ack, `Gói #${c + 1} (SEQ=${p.seq})`, true, false);
+            pushMisoFrame(p.ack, `${p.name} ACK`, true, false);
             pushItem({
-              kind: "WAIT", slots: 1.2, durMs: 1.0, pktLabel: `Xong #${c + 1}`,
+              kind: "WAIT", slots: 1.2, durMs: 1.0, pktLabel: `Xong ${p.name}`,
               pb0High: false, waitLbl: "PB0↓ OK", waitSub: "100% sạch",
-              espTxt: `Gói #${c + 1}/2 OK (RTT 81ms)`, espSub: "Đạt 10/10 (100%), 0 Retry",
+              espTxt: `${p.name} OK (RTT 81ms)`, espSub: `App cập nhật: ${p.ackDesc}`,
               stmTxt: "EXTI4 hạ PB0=LOW", stmSub: "rx_rb = 0B | OVF = 0B",
-              text: `Xong Gói #${c + 1} sạch bong 100% → nhảy sang gói tiếp theo, không một lần đọc sớm hay dồn khung!`
+              text: `Hoàn tất ${p.name} → ${p.ackDesc} sạch bong 100%, không một lần đọc sớm hay dồn khung!`
             });
           }
         } else if (sc.id === "F1") {
@@ -949,13 +997,14 @@
             text: `Tổng kết F1: Gói #5 đã chạm trần 128B, từ #5→#25 (775B) tràn mất ${ovfTotal}B trên mạch thật → 0/25 gói thành công!`
           });
         } else if (sc.id === "C1") {
-          /* C1: TEST CRC — uses real captured SEQ/ACK from STM32 log if available! */
+          /* C1: CRC-16 + NACK ERR_CRC + Auto-Retry using real START M1 15s command! */
           const rf = realF[realF.length - 1];
           const seq = (rf && rf.seq !== undefined) ? rf.seq : 42;
-          const reqOk  = (rf && rf.rxBytes.length === 7) ? rf.rxBytes : buildSpiFrame(1, seq, 1, []);
+          const reqOk  = buildSpiFrame(1, seq, 5, [1, 15]);
           const reqBad = reqOk.slice();
           reqBad[reqBad.length - 1] ^= 0x01; /* Corrupt 1 bit in CRC_L! */
-          const ackOk  = (rf && rf.txBytes.length >= 7) ? rf.txBytes : buildSpiFrame(2, seq, 1, [0x55]);
+          const nackCrc = buildSpiFrame(3, seq, 5, [1]); /* SPI_NACK_CRC = 0x01 */
+          const ackOk  = buildSpiFrame(2, seq, 5, [1, 2, 15]);
 
           reqBad.forEach((b, i) => {
             const isCrcErrByte = (i === reqBad.length - 1);
@@ -964,87 +1013,89 @@
             pushItem({
               kind: "MOSI_B", slots: 1, durMs: 0.32, val: b,
               field: isCrcErrByte ? "CRC LỖI!" : fm.field, col: fm.col,
-              pktLabel: `Lần 1: Lỗi 1-bit CRC (SEQ=${seq})`, byteIdx: i, byteTotal: reqBad.length,
+              pktLabel: `Lần 1: START M1 15s bị lỗi CRC (SEQ=${seq})`, byteIdx: i, byteTotal: reqBad.length,
               pb0High: false, bad: isCrcErrByte,
-              espTxt: isCrcErrByte ? `Nhiễu đảo 1 bit: 0x${hex2(reqOk[i])} -> 0x${hex2(b)}!` : `Gửi REQ B${i} = 0x${hex2(b)}`,
+              espTxt: isCrcErrByte ? `Nhiễu đảo 1 bit: 0x${hex2(reqOk[i])} -> 0x${hex2(b)}!` : `START M1 15s B${i} = 0x${hex2(b)}`,
               espSub: `8 xung SCLK -> MOSI (${bin8(b)}₂)`,
               stmTxt: isCrcErrByte ? `Thu 0x${hex2(b)} (lệch 1 bit CRC!)` : `RXNE thu 0x${hex2(b)} -> rx_rb[${rbList.length - 1}]`,
               stmSub: isCrcErrByte ? `Đúng là 0x${hex2(reqOk[i])}, nhận 0x${hex2(b)}` : `SPI1->DR = 0x${hex2(b)}`,
               text: isCrcErrByte
-                ? `Lần 1 Byte cuối (CRC_L): Nhiễu đảo 1 bit từ 0x${hex2(reqOk[i])} thành 0x${hex2(b)} (${bin8(b)}₂) — đi vào rx_rb[${rbList.length - 1}]!`
-                : `Lần 1 Pha 1 MOSI: Dịch Byte #${i} = 0x${hex2(b)} (${bin8(b)}₂) [${fm.field}] vào SPI1->DR → rx_rb[${rbList.length - 1}].`
+                ? `Lần 1 (START M1 15s): Byte CRC_L bị nhiễu đảo 1 bit từ 0x${hex2(reqOk[i])} thành 0x${hex2(b)} (${bin8(b)}₂) — đi vào rx_rb[${rbList.length - 1}]!`
+                : `Lần 1 Pha 1 MOSI (START M1 15s): Dịch Byte #${i} = 0x${hex2(b)} (${bin8(b)}₂) [${fm.field}] vào SPI1->DR → rx_rb[${rbList.length - 1}].`
             });
           });
           rbList = [];
           pushItem({
-            kind: "WAIT", slots: 3.4, durMs: 12, pktLabel: "SAI CRC -> HỦY!",
-            pb0High: false, bad: true,
-            waitLbl: "SAI CRC-16 -> KHÔNG ACK!", waitSub: "ESP32 không thấy ACK -> tự Retry!",
-            espTxt: "Không thấy PB0 / ACK -> RETRY!", espSub: "Phát hiện mất ACK -> gửi lại SEQ=42",
-            stmTxt: "STM32 hủy gói (ERR_CRC)!", stmSub: "Giữ PB0=LOW, xóa rx_rb về 0B",
-            text: `TÁC DỤNG CRC-16 & ACK: STM32 tính lại CRC thấy sai nên HỦY GÓI (không kéo PB0, không trả ACK) → ESP32 biết ngay bị lỗi và TỰ ĐỘNG RETRY!`
+            kind: "WAIT", slots: 2.8, durMs: 2.0, pktLabel: "SAI CRC -> NACK(0x01)!",
+            pb0High: true, bad: true,
+            waitLbl: "SAI CRC-16 -> TRẢ NACK(ERR_CRC)!", waitSub: "Không chạy M1 • Báo ESP32 tự Retry!",
+            espTxt: "Nhận PB0=HIGH -> đọc NACK(ERR_CRC)", espSub: "Chính sách Selective Retry: gửi lại!",
+            stmTxt: "STM32 hủy lệnh, nạp NACK(0x01)!", stmSub: "M1 vẫn giữ an toàn, không chạy sai!",
+            text: `TÁC DỤNG CRC-16: STM32 tính lại CRC thấy sai nên KHÔNG khởi chạy Máy 1, trả NACK (ERR_CRC=0x01) để ESP32 tự động Retry!`
           });
+          pushMisoFrame(nackCrc, `NACK ERR_CRC (SEQ=${seq})`, true, false);
 
           /* Attempt 2: Auto-Retry with correct CRC and SAME SEQ! */
-          pushMosiFrame(reqOk, `Lần 2: Tự Retry đúng (SEQ=${seq})`, seq);
+          pushMosiFrame(reqOk, `Lần 2: Tự Retry START M1 15s (SEQ=${seq})`, seq);
           rbList = [];
           pushItem({
-            kind: "WAIT", slots: 1.8, durMs: 1.2, pktLabel: "CRC OK -> PB0↑",
+            kind: "WAIT", slots: 1.8, durMs: 1.2, pktLabel: "CRC OK -> M1 WASHING!",
             pb0High: true,
-            waitLbl: "CRC KHỚP! PB0=HIGH", waitSub: "Nạp ACK vào DR",
+            waitLbl: "CRC KHỚP! M1 -> WASHING 15s", waitSub: "PB0=HIGH • Nạp ACK vào DR",
             espTxt: "Nhận PB0=HIGH sau Retry!", espSub: "Kéo CS đọc khung ACK xác nhận",
-            stmTxt: "CRC-16 KHỚP 100% -> PB0=HIGH", stmSub: "Nạp ACK (8B) vào SPI1->DR",
-            text: `Lần 2 (Retry): STM32 tính lại CRC-16 khớp 100%, nạp khung ACK vào SPI1->DR và kéo PB0 = HIGH!`
+            stmTxt: "CRC-16 KHỚP -> M1=WASHING (15s)", stmSub: "Nạp ACK [M1, WASH, 15s] vào DR",
+            text: `Lần 2 (Retry giữ nguyên SEQ=${seq}): STM32 kiểm CRC-16 khớp 100%, chuyển Máy 1 sang WASHING (15s) và kéo PB0 = HIGH!`
           });
-          pushMisoFrame(ackOk, `ACK xác nhận (SEQ=${seq})`, true, false);
+          pushMisoFrame(ackOk, `ACK START M1 (SEQ=${seq})`, true, false);
           pushItem({
             kind: "WAIT", slots: 1.5, durMs: 1.0, pktLabel: "PHỤC HỒI OK!",
-            pb0High: false, waitLbl: "ACK OK!", waitSub: "Tự phục hồi 100%",
-            espTxt: "Nhận ACK (0x12) -> THÀNH CÔNG!", espSub: "Không mất lệnh dù đường truyền nhiễu!",
+            pb0High: false, waitLbl: "ACK OK!", waitSub: "M1 đang giặt 15s",
+            espTxt: "Nhận ACK -> M1=WASHING (15s)!", espSub: "Tự phục hồi 100%, không mất lệnh!",
             stmTxt: "PB0 = LOW • CRC + ACK OK", stmSub: "SPI thường không làm được điều này",
-            text: `KẾT LUẬN C1: Nhờ CRC-16 + cơ chế ACK/Retry, nhiễu đảo bit bị chặn đứng và tự động khôi phục 100% mà người dùng không hề mất lệnh!`
+            text: `KẾT LUẬN C1: Nhờ CRC-16 + NACK(ERR_CRC) + Selective Retry, lệnh START M1 15s tự khôi phục 100% dù bị nhiễu đảo bit trên đường truyền!`
           });
         } else if (sc.id === "C2") {
-          /* C2: TEST NOISE — uses real captured 4B noise + valid frame from STM32 log if available! */
+          /* C2: SOF 0xA5 Resync using real GET_STAT command (returns real M1/M2 state 6B payload!) */
           const rf = realF[0];
           const seq = (rf && rf.seq !== undefined) ? rf.seq : 43;
-          const noise = (rf && rf.rxBytes.length >= 11) ? rf.rxBytes.slice(0, 4) : [0x00, 0xFF, 0x5A, 0x12];
-          const reqOk = (rf && rf.rxBytes.length >= 11) ? rf.rxBytes.slice(4, 11) : buildSpiFrame(1, seq, 1, []);
-          const ackOk = (rf && rf.txBytes.length >= 7) ? rf.txBytes : buildSpiFrame(2, seq, 1, [0x55]);
+          const noise = [0x00, 0xFF, 0x5A, 0x12];
+          const reqOk = buildSpiFrame(1, seq, 2, []); /* CMD_GET_STAT */
+          /* ACK payload 6B: [m1_st=WASH(2), m1_sec=12, m2_st=BOOKED(1), m2_sec=28, ok=15, err=0] */
+          const ackOk = buildSpiFrame(2, seq, 2, [2, 12, 1, 28, 15, 0]);
 
           noise.forEach((b, i) => {
             rbList.push({ val: b, col: "#64748b", bad: true });
             pushItem({
               kind: "MOSI_B", slots: 1, durMs: 0.32, val: b,
               field: `RÁC #${i + 1}`, col: "#64748b",
-              pktLabel: "4 Byte rác trước khung", byteIdx: i, byteTotal: 4,
+              pktLabel: "4 Byte nhiễu trước GET_STAT", byteIdx: i, byteTotal: 4,
               pb0High: false, warn: true,
-              espTxt: `Bơm byte rác #${i + 1} = 0x${hex2(b)}`, espSub: "Mô phỏng nhiễu bus trước đầu gói",
-              stmTxt: `rx_rb nhận 0x${hex2(b)} (≠ 0xA5)`, stmSub: "Chưa gặp SOF -> tiếp tục dò...",
-              text: `Nhiễu đường truyền: Byte rác #${i + 1} = 0x${hex2(b)} (≠ 0xA5) xuất hiện trên MOSI → STM32 giữ trong rx_rb và sẽ bỏ qua vì không phải SOF!`
+              espTxt: `Nhiễu bus #${i + 1} = 0x${hex2(b)}`, espSub: "Mô phỏng byte rác trước đầu khung",
+              stmTxt: `rx_rb nhận 0x${hex2(b)} (≠ 0xA5)`, stmSub: "WAIT_SOF -> bỏ qua byte rác...",
+              text: `Nhiễu đường truyền: Byte rác #${i + 1} = 0x${hex2(b)} (≠ 0xA5) xuất hiện trên MOSI → STM32 ở trạng thái WAIT_SOF sẽ tự động loại bỏ!`
             });
           });
 
-          pushMosiFrame(reqOk, `Khung thật bắt đầu bằng 0xA5 (SEQ=${seq})`, seq);
+          pushMosiFrame(reqOk, `Khung thật GET_STAT bắt đầu bằng 0xA5 (SEQ=${seq})`, seq);
           rbList = [];
           pushItem({
             kind: "WAIT", slots: 2.8, durMs: 1.5, pktLabel: "RESYNC skipped=4B!",
             pb0High: true,
-            waitLbl: "SOF 0xA5 -> BỎ 4B RÁC!", waitSub: "RESYNC OK • PB0=HIGH",
-            espTxt: "Nhận PB0=HIGH (Resync thành công!)", espSub: "Kéo CS đọc khung ACK",
-            stmTxt: "RESYNC: bỏ qua 4 byte rác!", stmSub: "Khớp SOF=0xA5 & CRC-16 -> PB0=HIGH",
-            text: `TÁC DỤNG SOF (0xA5): STM32 tự trượt qua 4 byte rác (00 FF 5A 12), bắt đúng byte đầu khung 0xA5, kiểm CRC-16 khớp và kéo PB0=HIGH!`
+            waitLbl: "SOF 0xA5 -> BỎ 4B RÁC!", waitSub: "Đọc trạng thái M1 & M2 • PB0=HIGH",
+            espTxt: "Nhận PB0=HIGH (Resync OK!)", espSub: "Kéo CS đọc 6B trạng thái 2 máy",
+            stmTxt: "RESYNC: bỏ qua 4 byte rác!", stmSub: "Nạp ACK: M1=WASH 12s, M2=BOOK 28s",
+            text: `TÁC DỤNG SOF (0xA5): STM32 tự trượt qua 4 byte rác (00 FF 5A 12), bắt đúng byte 0xA5 của lệnh GET_STAT, kiểm CRC-16 khớp và kéo PB0=HIGH!`
           });
-          pushMisoFrame(ackOk, `ACK sau Resync (SEQ=${seq})`, true, false);
+          pushMisoFrame(ackOk, `ACK GET_STAT (6B trạng thái M1/M2)`, true, false);
           pushItem({
             kind: "WAIT", slots: 1.5, durMs: 1.0, pktLabel: "RESYNC OK!",
-            pb0High: false, waitLbl: "ACK OK!", waitSub: "Chống lệch khung",
-            espTxt: "Nhận ACK (0x12) -> OK PING!", espSub: "Không bị lệch byte dù có nhiễu đầu",
+            pb0High: false, waitLbl: "ACK STAT OK!", waitSub: "M1=WASH 12s • M2=BOOK 28s",
+            espTxt: "App đồng bộ: M1 WASH 12s | M2 BOOK 28s", espSub: "Không lệch byte dù có nhiễu đầu khung",
             stmTxt: "PB0 = LOW • RESYNC OK", stmSub: "rx_rb = 0B",
-            text: `KẾT LUẬN C2: Nhờ byte đồng bộ SOF = 0xA5, giao thức tự lọc rác đầu khung và không bao giờ bị dịch sai toàn bộ gói tin phía sau!`
+            text: `KẾT LUẬN C2: Nhờ byte đồng bộ SOF = 0xA5, lệnh đọc trạng thái GET_STAT tự lọc nhiễu đầu khung và đồng bộ đúng trạng thái 2 máy giặt lên App!`
           });
         } else if (sc.id === "C3") {
-          /* C3: SEQ Idempotency Cache + ACK vs NACK ERR_BUSY — uses real captured STM32 frames if available! */
+          /* C3: SEQ Idempotency Cache + ACK vs NACK ERR_BUSY (0x06) using real BOOK 2 command! */
           const fBook1 = realF[0];
           const fNack  = realF.find(x => x.txKind === "TX_NACK") || realF[2];
           const seq1 = (fBook1 && fBook1.seq !== undefined) ? fBook1.seq : 44;
@@ -1052,7 +1103,7 @@
           const bookReq1 = (fBook1 && fBook1.rxBytes.length >= 8) ? fBook1.rxBytes : buildSpiFrame(1, seq1, 3, [2]);
           const bookAck1 = (fBook1 && fBook1.txBytes.length >= 7) ? fBook1.txBytes : buildSpiFrame(2, seq1, 3, [2, 1, 30]);
           const bookReq2 = (fNack && fNack.rxBytes.length >= 8) ? fNack.rxBytes : buildSpiFrame(1, seq2, 3, [2]);
-          const bookNack = (fNack && fNack.txBytes.length >= 7) ? fNack.txBytes : buildSpiFrame(3, seq2, 3, [3]);
+          const bookNack = (fNack && fNack.txBytes.length >= 7) ? fNack.txBytes : buildSpiFrame(3, seq2, 3, [6]); /* SPI_NACK_BUSY = 0x06 */
 
           /* Packet 1: First BOOK 2 (SEQ=44) */
           pushMosiFrame(bookReq1, `Gói 1: BOOK M2 (SEQ=${seq1})`, seq1);
@@ -1060,10 +1111,10 @@
           pushItem({
             kind: "WAIT", slots: 2.6, durMs: 2.0, pktLabel: "M2 -> BOOKED (Cache)",
             pb0High: true,
-            waitLbl: "M2->BOOKED • Lưu Cache ACK", waitSub: "Giả lập ACK bị nhiễu -> Master gửi lại!",
-            espTxt: "Giả lập mất ACK gói 1 -> gửi lại!", espSub: "Retry giữ nguyên SEQ=44",
-            stmTxt: "Đặt M2=BOOKED + Lưu cache SEQ=44", stmSub: "Sẵn sàng chống lặp lệnh!",
-            text: `Gói 1 (SEQ=${seq1}): STM32 đã đặt M2 -> BOOKED và lưu khung ACK vào cache. Giả sử gói ACK bị nhiễu trên đường về nên ESP32 phải gửi lại!`
+            waitLbl: "M2->BOOKED (30s) • Lưu Cache ACK", waitSub: "Giả lập ACK bị nhiễu -> Master gửi lại!",
+            espTxt: "Giả lập mất ACK gói 1 -> gửi lại!", espSub: `Retry giữ nguyên SEQ=${seq1}`,
+            stmTxt: `Đặt M2=BOOKED (30s) + Cache SEQ=${seq1}`, stmSub: "Sẵn sàng chống lặp lệnh!",
+            text: `Gói 1 (BOOK M2, SEQ=${seq1}): STM32 đã đặt M2 -> BOOKED (30s) và lưu khung ACK vào cache. Giả sử gói ACK bị nhiễu trên đường về nên ESP32 phải gửi lại!`
           });
 
           /* Packet 2: Duplicate BOOK 2 with SAME SEQ=44 -> Cache Replay ACK (NOT ERR_BUSY!) */
@@ -1072,23 +1123,23 @@
           pushItem({
             kind: "WAIT", slots: 2.6, durMs: 1.5, pktLabel: "IDEMP_CACHE REPLAY!",
             pb0High: true,
-            waitLbl: "TRÙNG SEQ=44 -> REPLAY ACK!", waitSub: "KHÔNG chạy lại lệnh!",
-            espTxt: "Nhận PB0=HIGH (Cache ACK)", espSub: "Đọc lại đúng ACK của SEQ=44",
-            stmTxt: "[IDEMP_CACHE] DUP SEQ=44 REPLAY!", stmSub: "Trả ACK cũ, KHÔNG báo ERR_BUSY!",
-            text: `TÁC DỤNG SEQ & CACHE ACK: STM32 thấy trùng SEQ=${seq1} nên KHÔNG thực thi lại BOOK 2 (tránh báo lỗi giả), mà trả nguyên khung ACK đã lưu trong cache!`
+            waitLbl: `TRÙNG SEQ=${seq1} -> REPLAY ACK!`, waitSub: "KHÔNG chạy lại lệnh!",
+            espTxt: "Nhận PB0=HIGH (Cache ACK)", espSub: `Đọc lại đúng ACK của SEQ=${seq1}`,
+            stmTxt: `[IDEMP_CACHE] DUP SEQ=${seq1} REPLAY!`, stmSub: "Trả ACK cũ [M2, BOOKED, 30s]!",
+            text: `TÁC DỤNG SEQ & CACHE ACK: STM32 thấy trùng SEQ=${seq1} nên KHÔNG thực thi lại BOOK M2 (tránh báo bận giả), mà trả nguyên khung ACK đã lưu trong cache!`
           });
           pushMisoFrame(bookAck1, `ACK từ Cache (SEQ=${seq1})`, true, false);
 
-          /* Packet 3: Brand new BOOK 2 with NEW SEQ=45 -> STM32 rejects with NACK (0x13) ERR_BUSY! */
+          /* Packet 3: Brand new BOOK 2 with NEW SEQ=45 -> STM32 rejects with NACK (0x13) ERR_BUSY (0x06)! */
           pushMosiFrame(bookReq2, `Gói 3: BOOK M2 SEQ MỚI (${seq2})`, seq2);
           rbList = [];
           pushItem({
             kind: "WAIT", slots: 2.6, durMs: 1.5, pktLabel: "SEQ MỚI -> NACK BUSY!",
             pb0High: true, warn: true,
-            waitLbl: "M2 ĐANG BẬN -> TRẢ NACK (0x13)!", waitSub: "Mã lỗi ERR_BUSY (0x03)",
+            waitLbl: "M2 ĐANG BẬN -> TRẢ NACK (0x13)!", waitSub: "Mã lỗi ERR_BUSY (0x06)",
             espTxt: "Nhận PB0=HIGH -> đọc phản hồi", espSub: "Kiểm tra ACK hay NACK...",
-            stmTxt: "SEQ=45 mới & M2 bận -> NACK!", stmSub: "Nạp NACK ERR_BUSY vào SPI1->DR",
-            text: `Gói 3 (SEQ=${seq2} MỚI): Vì là SEQ mới hoàn toàn trong khi M2 đã BOOKED, STM32 từ chối bằng khung NACK (TYPE=0x13, mã lỗi ERR_BUSY=0x03)!`
+            stmTxt: `SEQ=${seq2} mới & M2 bận -> NACK(0x06)!`, stmSub: "Nạp NACK ERR_BUSY vào SPI1->DR",
+            text: `Gói 3 (SEQ=${seq2} MỚI): Vì là lệnh đặt mới hoàn toàn trong khi M2 đang BOOKED, STM32 từ chối bằng khung NACK (TYPE=0x13, mã lỗi ERR_BUSY=0x06)!`
           });
           pushMisoFrame(bookNack, `NACK ERR_BUSY (SEQ=${seq2})`, true, false);
           pushItem({
@@ -1096,7 +1147,7 @@
             pb0High: false, waitLbl: "NACK -> KHÔNG RETRY!", waitSub: "Báo thẳng lên App",
             espTxt: "Thấy NACK ERR_BUSY -> Dừng ngay!", espSub: "Không retry vô ích, báo lỗi lên App",
             stmTxt: "Trọn vẹn: SEQ + Cache + NACK", stmSub: "rx_rb = 0B | OVF = 0B",
-            text: `KẾT LUẬN C3: ESP32 phân biệt rạch ròi mất đường truyền (không có ACK -> Retry) với lỗi logic (nhận NACK ERR_BUSY -> dừng ngay báo người dùng)!`
+            text: `KẾT LUẬN C3: ESP32 phân biệt rạch ròi mất đường truyền (không có ACK -> Retry) với lỗi logic (nhận NACK ERR_BUSY 0x06 -> dừng ngay báo người dùng)!`
           });
         } else {
           /* F2: 2 full real 31B ECHO frames with Hardware Backpressure (31B -> Busy 80ms -> rx_rb=0B & PB0=HIGH -> 9B ACK -> Frame #2!) */

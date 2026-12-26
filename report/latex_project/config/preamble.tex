@@ -1,0 +1,223 @@
+% =====================================================================
+% CẤU HÌNH GÓI LỆNH, FONT CHỮ (TIMES NEW ROMAN / ROBOTO) & DÀN TRANG CHẶT
+% Tương thích cả pdfLaTeX (mặc định Overleaf) và XeLaTeX / LuaLaTeX
+% =====================================================================
+\usepackage{iftex}
+
+\ifPDFTeX
+  % --- Chế độ pdfLaTeX (mặc định trên Overleaf) ---
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1,T5]{fontenc}
+  \usepackage[vietnamese]{babel}
+  % TeX Gyre Termes = Times New Roman (T5); Inconsolata = monospace kỹ thuật nét đậm, rõ 0/O, 1/I, =, ^, -
+  \usepackage{tgtermes}
+  \usepackage{tgheros}
+  \usepackage[varqu,varl,scaled=0.92]{inconsolata}
+  \DeclareTextFontCommand{\texttt}{\fontencoding{T1}\ttfamily}
+\else
+  % --- Chế độ XeLaTeX / LuaLaTeX (Menu -> Compiler -> XeLaTeX trên Overleaf) ---
+  \usepackage{fontspec}
+  \usepackage[vietnamese]{babel}
+  \setmainfont{Times New Roman}
+  \setsansfont{Roboto}
+  \setmonofont{DejaVu Sans Mono}[Scale=0.84]
+  % Bỏ dấu % ở dòng dưới nếu muốn toàn bộ báo cáo dùng font Roboto (không chân):
+  % \renewcommand{\familydefault}{\sfdefault}
+\fi
+
+\usepackage{amsmath,amssymb}
+\usepackage[top=2.2cm,bottom=2.2cm,left=2.5cm,right=2.0cm]{geometry}
+\usepackage{setspace}
+\usepackage[protrusion=false]{microtype}
+\usepackage{ragged2e}
+\usepackage{xurl}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{array,booktabs,tabularx,multirow}
+\usepackage[table]{xcolor}
+\usepackage{xltabular}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+
+% =====================================================================
+% DÃN DÒNG & CHỐNG KHOẢNG TRẮNG THỪA CUỐI TRANG
+% =====================================================================
+\setstretch{1.15}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.5pt}
+\setlength{\emergencystretch}{2.5em}
+\hyphenpenalty=100
+\exhyphenpenalty=100
+\raggedbottom
+
+% Nới lỏng tham số Float chuẩn IEEE để hình/bảng luôn đi liền chữ, không để trống cuối trang
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.82}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+
+% =====================================================================
+% CỘT BẢNG CHUẨN (C: căn giữa, L: căn trái, Y: co giãn căn trái gọn)
+% =====================================================================
+\newcolumntype{C}[1]{>{\centering\arraybackslash}m{#1}}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}m{#1}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+
+% =====================================================================
+% ĐỊNH DẠNG CAPTION TIẾNG VIỆT GỌN ĐẸP
+% =====================================================================
+\captionsetup{
+  font={small,it},
+  labelfont={bf,up},
+  labelsep=colon,
+  justification=centering,
+  skip=4pt
+}
+\addto\captionsvietnamese{%
+  \renewcommand{\figurename}{Hình}%
+  \renewcommand{\tablename}{Bảng}%
+  \renewcommand{\contentsname}{MỤC LỤC}%
+  \renewcommand{\listfigurename}{DANH MỤC HÌNH ẢNH}%
+  \renewcommand{\listtablename}{DANH MỤC BẢNG BIỂU}%
+}
+\renewcommand{\lstlistingname}{Đoạn mã}
+
+% =====================================================================
+% HEADER & FOOTER
+% =====================================================================
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\footnotesize\textit{Đồ án Giao tiếp máy tính và thu nhận dữ liệu -- Nhóm 09}}
+\fancyhead[R]{\footnotesize\textit{Dual-MCU Smart Shared Laundry Manager (V3.1)}}
+\fancyfoot[C]{\thepage}
+\setlength{\headheight}{14pt}
+
+% =====================================================================
+% PHÂN CẤP MỤC (I. -> 1. -> a.) — Không gắn dấu chấm vào \thesection
+% =====================================================================
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\alph{subsubsection}}
+
+\titleformat{\section}{\normalfont\fontsize{13}{16}\selectfont\bfseries}{\thesection.}{0.55em}{}
+\titleformat{\subsection}{\normalfont\fontsize{12}{15}\selectfont\bfseries}{\thesubsection.}{0.5em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries}{\thesubsubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+\titlespacing*{\subsubsection}{0pt}{6pt}{2pt}
+
+% =====================================================================
+% ĐỊNH DẠNG MỤC LỤC, DANH MỤC HÌNH & BẢNG GỌN GÀNG
+% =====================================================================
+\renewcommand{\cfttoctitlefont}{\hfill\fontsize{14}{18}\selectfont\bfseries}
+\renewcommand{\cftaftertoctitle}{\hfill\null\par\vspace{0.2cm}}
+
+\renewcommand{\cftloftitlefont}{\hfill\fontsize{13.5}{17}\selectfont\bfseries}
+\renewcommand{\cftafterloftitle}{\hfill\null\par\vspace{0.15cm}}
+
+\renewcommand{\cftlottitlefont}{\hfill\fontsize{13.5}{17}\selectfont\bfseries}
+\renewcommand{\cftafterlottitle}{\hfill\null\par\vspace{0.15cm}}
+
+\renewcommand{\cftdot}{.}
+\renewcommand{\cftdotsep}{1.5}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsubsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsubsubsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftfigleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cfttableader}{\cftdotfill{\cftdotsep}}
+
+\renewcommand{\cftsecfont}{\normalsize\bfseries}
+\renewcommand{\cftsecpagefont}{\normalsize\bfseries}
+\renewcommand{\cftsubsecfont}{\normalsize\normalfont}
+\renewcommand{\cftsubsecpagefont}{\normalsize\normalfont}
+\renewcommand{\cftsubsubsecfont}{\normalsize\normalfont}
+\renewcommand{\cftsubsubsecpagefont}{\normalsize\normalfont}
+
+\renewcommand{\cftsecaftersnum}{.}
+\renewcommand{\cftsubsecaftersnum}{.}
+\renewcommand{\cftsubsubsecaftersnum}{.}
+
+\renewcommand{\cftfigpresnum}{Hình }
+\renewcommand{\cftfigaftersnum}{:}
+\setlength{\cftfignumwidth}{4.3em}
+
+\renewcommand{\cfttabpresnum}{Bảng }
+\renewcommand{\cfttabaftersnum}{:}
+\setlength{\cfttabnumwidth}{4.3em}
+
+\setlength{\cftbeforesecskip}{3.5pt}
+\setlength{\cftbeforesubsecskip}{1.5pt}
+\setlength{\cftbeforesubsubsecskip}{1pt}
+\setlength{\cftbeforefigskip}{1.5pt}
+\setlength{\cftbeforetabskip}{1.5pt}
+
+\setlength{\cftsecindent}{0em}
+\setlength{\cftsecnumwidth}{2.1em}
+\setlength{\cftsubsecindent}{2.1em}
+\setlength{\cftsubsecnumwidth}{1.5em}
+\setlength{\cftsubsubsecindent}{3.6em}
+\setlength{\cftsubsubsecnumwidth}{1.4em}
+\cftsetpnumwidth{1.8em}
+\cftsetrmarg{2.5em}
+
+% =====================================================================
+% DANH SÁCH (ITEMIZE / ENUMERATE)
+% =====================================================================
+\setlist[itemize]{topsep=1.5pt,itemsep=1.5pt,parsep=0.5pt,leftmargin=1.5em}
+\setlist[enumerate]{topsep=1.5pt,itemsep=1.5pt,parsep=0.5pt,leftmargin=1.7em}
+
+% =====================================================================
+% ĐỊNH DẠNG MÃ NGUỒN (LISTINGS) & BẢNG MÀU NHÃ
+% =====================================================================
+\definecolor{tblhdr}{HTML}{EBF1F6}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{codeframe}{HTML}{CBD5E1}
+\definecolor{codecomment}{HTML}{3F7F5F}
+\definecolor{codekw}{HTML}{1E40AF}
+\definecolor{codestr}{HTML}{991B1B}
+\definecolor{noteboxbg}{HTML}{FFFBEB}
+\definecolor{noteboxbd}{HTML}{B45309}
+
+\lstdefinestyle{reportcode}{
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  framesep=4pt,
+  aboveskip=5pt,
+  belowskip=5pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  basicstyle=\ifPDFTeX\fontencoding{T1}\fi\ttfamily\footnotesize\linespread{1.05}\selectfont,
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecomment},
+  stringstyle=\color{codestr},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=7pt,
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  tabsize=2,
+  captionpos=b,
+  escapeinside={(*@}{@*)}
+}
+\lstset{style=reportcode}
