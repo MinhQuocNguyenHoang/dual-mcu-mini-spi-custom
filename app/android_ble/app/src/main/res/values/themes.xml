@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.LaundryBle" parent="Theme.MaterialComponents.Light.DarkActionBar">
+    <style name="Theme.LaundryBle" parent="Theme.MaterialComponents.Light.NoActionBar">
         <item name="colorPrimary">@color/accent_blue</item>
-        <item name="colorPrimaryVariant">#154BB8</item>
+        <item name="colorPrimaryVariant">@color/status_bar_dark</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorSecondary">@color/accent_green</item>
+        <item name="android:statusBarColor">@color/status_bar_dark</item>
+        <item name="android:navigationBarColor">@color/bg_page</item>
         <item name="android:windowBackground">@color/bg_page</item>
     </style>
 </resources>

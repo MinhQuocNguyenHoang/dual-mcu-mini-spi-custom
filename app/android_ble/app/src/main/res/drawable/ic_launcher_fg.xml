@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Washing Machine Chassis -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,22 L78,22 C81.3,22 84,24.7 84,28 L84,80 C84,83.3 81.3,86 78,86 L30,86 C26.7,86 24,83.3 24,80 L24,28 C24,24.7 26.7,22 30,22 Z" />
+
+    <!-- Top Control Panel Divider -->
+    <path
+        android:fillColor="#DBEAFE"
+        android:pathData="M24,35 L84,35 L84,37.5 L24,37.5 Z" />
+
+    <!-- Detergent Drawer -->
+    <path
+        android:fillColor="#1D63ED"
+        android:pathData="M30,27 L44,27 C45.1,27 46,27.9 46,29 C46,30.1 45.1,31 44,31 L30,31 C28.9,31 28,30.1 28,29 C28,27.9 28.9,27 30,27 Z" />
+
+    <!-- Status LED Dots -->
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M62,29 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M71,29 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
+
+    <!-- Outer Circular Door Ring -->
+    <path
+        android:fillColor="#1E3A8A"
+        android:pathData="M54,61 m-20,0 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0" />
+
+    <!-- Inner Drum Glass -->
+    <path
+        android:fillColor="#0B1220"
+        android:pathData="M54,61 m-15,0 a15,15 0 1,0 30,0 a15,15 0 1,0 -30,0" />
+
+    <!-- Soapy Water Wave inside Drum -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M39.2,63 C44,58 50,65 55,61 C60,57 65,61 68.8,63 A15,15 0 0,1 39.2,63 Z" />
+
+    <!-- Soap Bubbles -->
+    <path
+        android:fillColor="#E0F2FE"
+        android:pathData="M48,55 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
+    <path
+        android:fillColor="#BAE6FD"
+        android:pathData="M58,52 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,57 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" />
+</vector>

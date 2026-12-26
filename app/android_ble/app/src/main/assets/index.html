@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NHÓM 9 — Smart Shared Laundry Manager</title>
+  <style>
+    :root {
+      --bg: #eef2f9;
+      --card: #ffffff;
+      --border: #d8e1ef;
+      --text: #0f172a;
+      --muted: #52607a;
+      --blue: #1d63ed;
+      --red: #dc2626;
+      --green: #16a34a;
+      --purple: #7c3aed;
+      --gray: #475569;
+
+      --st-idle: #22c55e;
+      --st-idle-bg: #dcfce7;
+      --st-idle-fg: #15803d;
+
+      --st-booked: #ef4444;
+      --st-booked-bg: #fee2e2;
+      --st-booked-fg: #b91c1c;
+
+      --st-wash: #3b82f6;
+      --st-wash-bg: #dbeafe;
+      --st-wash-fg: #1d4ed8;
+
+      --st-done: #10b981;
+      --st-done-bg: #d1fae5;
+      --st-done-fg: #047857;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* ================= HERO HEADER ================= */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #1d63ed 100%);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .hero-brand {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .group-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: clamp(22px, 6vw, 30px);
+      font-weight: 900;
+      letter-spacing: 1px;
+      line-height: 1.05;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+    .group-chip {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      background: #facc15;
+      color: #0f172a;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .project-name {
+      margin: 2px 0 0;
+      font-size: clamp(14.5px, 3.8vw, 19px);
+      font-weight: 800;
+      color: #e0ecff;
+    }
+    .project-sub {
+      font-size: 12px;
+      color: #bfdbfe;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      max-width: 100%;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #f87171;
+      flex-shrink: 0;
+    }
+    .dot.ok {
+      background: #4ade80;
+      box-shadow: 0 0 10px #4ade80;
+    }
+
+    .hero-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .hero-toggles {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-top: 4px;
+    }
+    .hero-toggles .toggle {
+      color: #e2e8f0;
+      font-size: 12.5px;
+    }
+
+    /* ================= COMMON CARDS & CONTROLS ================= */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .row + .row { margin-top: 8px; }
+    .grow { flex: 1 1 0; min-width: 78px; }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      cursor: pointer;
+      transition: transform 0.06s, opacity 0.15s;
+      touch-action: manipulation;
+    }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; }
+
+    .btn-blue   { background: var(--blue); }
+    .btn-red    { background: var(--red); }
+    .btn-green  { background: var(--green); }
+    .btn-purple { background: var(--purple); }
+    .btn-gray   { background: var(--gray); }
+    .btn-glass  {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+    .btn-outline {
+      background: #f1f5f9;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 8px; }
+
+    input[type="number"] {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 6px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      background: #f8fafc;
+      outline: none;
+      width: 68px;
+      text-align: center;
+    }
+    input:focus { border-color: var(--blue); background: #ffffff; }
+
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      user-select: none;
+      cursor: pointer;
+    }
+    label.toggle input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #4ade80;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.25px;
+    }
+    .badge.state-IDLE   { background: var(--st-idle-bg);   color: var(--st-idle-fg); }
+    .badge.state-BOOKED { background: var(--st-booked-bg); color: var(--st-booked-fg); }
+    .badge.state-WASH   { background: var(--st-wash-bg);   color: var(--st-wash-fg); }
+    .badge.state-DONE   { background: var(--st-done-bg);   color: var(--st-done-fg); }
+
+    /* ================= 2 WASHING MACHINES (OLED-INSPIRED VISUAL) ================= */
+    .washers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
+    }
+    .washer-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* OLED Display Viewport per Washer */
+    .oled-screen {
+      background: radial-gradient(circle at 50% 25%, #16243d 0%, #070d18 85%);
+      color: #e2f1ff;
+      padding: 13px 14px 16px;
+      position: relative;
+      border-bottom: 2px solid #1e293b;
+    }
+    .oled-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.28);
+    }
+    .oled-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border: 1.5px solid #38bdf8;
+      border-radius: 6px;
+      color: #7dd3fc;
+      letter-spacing: 0.6px;
+    }
+    .oled-status-line {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #f8fafc;
+    }
+    .rgb-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+    .rgb-lamp {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      background: var(--st-idle);
+      box-shadow: 0 0 10px var(--st-idle);
+    }
+    .rgb-lamp.state-IDLE   { background: var(--st-idle);   box-shadow: 0 0 10px var(--st-idle); }
+    .rgb-lamp.state-BOOKED { background: var(--st-booked); box-shadow: 0 0 12px var(--st-booked); }
+    .rgb-lamp.state-WASH   { background: var(--st-wash);   box-shadow: 0 0 12px var(--st-wash); }
+    .rgb-lamp.state-DONE   {
+      background: var(--st-done);
+      box-shadow: 0 0 12px var(--st-done);
+      animation: lampBlink 0.5s steps(2, start) infinite;
+    }
+    @keyframes lampBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.15; }
+    }
+
+    .oled-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 14px;
+    }
+
+    /* Front-load Washing Machine Chassis */
+    .wm-chassis {
+      width: 156px;
+      height: 170px;
+      border: 2.5px solid #93c5fd;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #1b2b4a 0%, #0d172a 100%);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      flex-shrink: 0;
+      transition: box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .wm-chassis.is-washing {
+      border-color: #38bdf8;
+      box-shadow: 0 0 24px rgba(14, 165, 233, 0.45), inset 0 1px 0 rgba(186, 230, 253, 0.25);
+      animation: chassisVibe 0.15s ease-in-out infinite;
+    }
+    .wm-chassis.is-washing .wm-dots span:first-child {
+      background: #4ade80;
+      box-shadow: 0 0 7px #4ade80;
+      animation: lampBlink 0.6s ease-in-out infinite;
+    }
+    .wm-chassis.is-washing .wm-dots span:last-child {
+      background: #38bdf8;
+      box-shadow: 0 0 7px #38bdf8;
+      animation: lampBlink 0.6s ease-in-out 0.3s infinite;
+    }
+    .wm-chassis.is-washing .wm-door {
+      border-color: #7dd3fc;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.6), inset 0 0 8px rgba(56, 189, 248, 0.35);
+    }
+    .wm-chassis::before,
+    .wm-chassis::after {
+      content: "";
+      position: absolute;
+      bottom: -6px;
+      width: 20px;
+      height: 5px;
+      border-radius: 0 0 4px 4px;
+      background: #64748b;
+    }
+    .wm-chassis::before { left: 18px; }
+    .wm-chassis::after  { right: 18px; }
+
+    .wm-panel {
+      width: 100%;
+      height: 30px;
+      border-bottom: 2px solid #60a5fa;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 11px;
+    }
+    .wm-drawer {
+      width: 36px;
+      height: 11px;
+      border: 1.5px solid #93c5fd;
+      border-radius: 3px;
+    }
+    .wm-dots {
+      display: flex;
+      gap: 6px;
+    }
+    .wm-dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #38bdf8;
+    }
+    .wm-knob {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid #93c5fd;
+      position: relative;
+    }
+    .wm-knob::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 50%;
+      width: 1.5px;
+      height: 5px;
+      background: #93c5fd;
+      transform: translateX(-50%);
+    }
+
+    /* Circular Glass Door + Drum */
+    .wm-door-wrap {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      width: 100%;
+    }
+    .wm-door {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      border: 4px solid #93c5fd;
+      padding: 4px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at 30% 25%, #27446d 0%, #0b162a 72%);
+      transition: box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .wm-door::after {
+      content: "";
+      position: absolute;
+      right: -4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 6px;
+      height: 26px;
+      border-radius: 3px;
+      background: #e0f2fe;
+    }
+    .wm-drum {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 2px solid #60a5fa;
+      overflow: hidden;
+      position: relative;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at 50% 48%, #162235 0%, #09101d 68%, #04070e 100%);
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.85);
+    }
+    .wm-drum.state-WASH {
+      background: radial-gradient(circle at 50% 42%, #334155 0%, #1e293b 62%, #0f172a 100%);
+      box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.35);
+    }
+
+    /* Drum State Visualizations */
+    .drum-idle-glint {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      top: 11px;
+      left: 12px;
+      border-top: 2.5px solid rgba(186, 230, 253, 0.75);
+      border-left: 2.5px solid rgba(186, 230, 253, 0.75);
+      border-top-left-radius: 20px;
+      z-index: 4;
+    }
+    .drum-icon {
+      display: none;
+      width: 42px;
+      height: 42px;
+      z-index: 4;
+    }
+    .drum-wave {
+      display: none;
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      overflow: hidden;
+    }
+
+    .drum-metal-spin {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      animation: drumSpin 1.8s linear infinite;
+    }
+    .drum-clothes-back {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      transform-origin: 50% 50%;
+      animation: clothesTumbleBack 1.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    }
+    .drum-clothes-front {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+      transform-origin: 50% 50%;
+      animation: clothesTumbleFront 1.45s linear infinite;
+    }
+
+    .drum-water-wrap {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      overflow: hidden;
+      border-radius: 50%;
+    }
+    .wave-layer {
+      position: absolute;
+      width: 190px;
+      height: 190px;
+      left: -46px;
+      top: 60px;
+      border-radius: 42%;
+      background: linear-gradient(180deg, rgba(186, 230, 253, 0.42) 0%, rgba(56, 189, 248, 0.34) 45%, rgba(2, 132, 199, 0.44) 100%);
+      border-top: 2.5px solid rgba(255, 255, 255, 0.85);
+      animation: waveSpin 1.6s linear infinite;
+    }
+    .wave-layer.w2 {
+      top: 64px;
+      border-radius: 38%;
+      background: rgba(56, 189, 248, 0.24);
+      border-top: 2px solid rgba(224, 242, 254, 0.65);
+      animation: waveSpin 2.2s linear infinite reverse;
+    }
+    .foam-cap {
+      position: absolute;
+      bottom: 22px;
+      left: 6px;
+      right: 6px;
+      height: 14px;
+      background:
+        radial-gradient(circle at 18% 55%, rgba(255, 255, 255, 0.88) 0 5px, transparent 6px),
+        radial-gradient(circle at 42% 38%, rgba(240, 249, 255, 0.92) 0 6px, transparent 7px),
+        radial-gradient(circle at 68% 50%, rgba(255, 255, 255, 0.86) 0 5.5px, transparent 6.5px),
+        radial-gradient(circle at 86% 62%, rgba(224, 242, 254, 0.85) 0 4.5px, transparent 5.5px);
+      animation: foamSlosh 0.9s ease-in-out infinite alternate;
+    }
+
+    .bubble {
+      position: absolute;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.95);
+      background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.9), rgba(186, 230, 253, 0.25));
+      z-index: 5;
+      animation: bubbleRise 1.35s ease-in-out infinite;
+    }
+    .bubble.b1 { width: 10px; height: 10px; left: 14px; top: 32px; animation-delay: 0s; }
+    .bubble.b2 { width: 8px; height: 8px; right: 14px; top: 24px; animation-delay: 0.3s; }
+    .bubble.b3 { width: 7px; height: 7px; left: 44px; top: 16px; animation-delay: 0.65s; }
+    .bubble.b4 { width: 9px; height: 9px; left: 24px; top: 48px; animation-delay: 0.18s; }
+    .bubble.b5 { width: 6px; height: 6px; right: 24px; top: 44px; animation-delay: 0.85s; }
+    .bubble.b6 { width: 7px; height: 7px; left: 56px; top: 36px; animation-delay: 0.48s; }
+
+    .drum-glass-glare {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      z-index: 6;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 52% 24% at 32% 16%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.04) 75%, transparent 100%),
+        radial-gradient(circle at 50% 50%, transparent 76%, rgba(2, 6, 23, 0.38) 100%);
+    }
+
+    @keyframes chassisVibe {
+      0%   { transform: translate(0px, 0px) rotate(0deg); }
+      25%  { transform: translate(0.8px, -0.6px) rotate(0.32deg); }
+      50%  { transform: translate(-0.7px, 0.6px) rotate(-0.3deg); }
+      75%  { transform: translate(0.7px, 0.5px) rotate(0.24deg); }
+      100% { transform: translate(-0.5px, -0.5px) rotate(-0.24deg); }
+    }
+    @keyframes drumSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    @keyframes clothesTumbleBack {
+      0%   { transform: rotate(0deg) scale(1); }
+      25%  { transform: rotate(96deg) translateY(3px) scale(0.95, 1.05); }
+      50%  { transform: rotate(186deg) translateY(-2px) scale(1.04, 0.96); }
+      75%  { transform: rotate(278deg) translateY(3px) scale(0.96, 1.04); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+    @keyframes clothesTumbleFront {
+      0%   { transform: rotate(0deg) translate(0px, 2px) scale(1); }
+      30%  { transform: rotate(114deg) translate(3px, -3px) scale(1.06, 0.94); }
+      65%  { transform: rotate(240deg) translate(-3px, 3px) scale(0.94, 1.06); }
+      100% { transform: rotate(360deg) translate(0px, 2px) scale(1); }
+    }
+    @keyframes waveSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    @keyframes foamSlosh {
+      from { transform: translateX(-5px) rotate(-4deg); }
+      to   { transform: translateX(5px) rotate(4deg); }
+    }
+    @keyframes bubbleRise {
+      0%   { transform: translate(0, 6px) scale(0.75); opacity: 0.25; }
+      45%  { transform: translate(2px, -3px) scale(1.1); opacity: 0.95; }
+      100% { transform: translate(-2px, -11px) scale(0.85); opacity: 0.15; }
+    }
+    @keyframes iconBlink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.25; transform: scale(0.92); }
+    }
+
+    .wm-drum.state-IDLE   .drum-idle-glint { display: block; }
+    .wm-drum.state-BOOKED .drum-idle-glint { display: none; }
+    .wm-drum.state-BOOKED .icon-lock       { display: block; animation: iconBlink 0.9s ease-in-out infinite; }
+    .wm-drum.state-WASH   .drum-idle-glint { display: none; }
+    .wm-drum.state-WASH   .drum-wave       { display: block; }
+    .wm-drum.state-DONE   .drum-idle-glint { display: none; }
+    .wm-drum.state-DONE   .icon-check      { display: block; animation: iconBlink 0.6s steps(2, start) infinite; }
+
+    .oled-metrics {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 7px;
+      flex: 1;
+      min-width: 115px;
+    }
+    .oled-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 34px;
+      font-weight: 900;
+      line-height: 1;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+    .oled-hint {
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.35;
+    }
+
+    .washer-controls {
+      padding: 12px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* ================= BLE ACTIVITY LOG ================= */
+    .console {
+      background: #0b1220;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 11px;
+      height: 180px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .log-tx   { color: #93c5fd; }
+    .log-rx   { color: #86efac; }
+    .log-sync { color: #fde047; font-weight: 600; }
+    .log-pass { color: #4ade80; font-weight: 700; }
+    .log-fail { color: #f87171; font-weight: 700; }
+    .log-sys  { color: #cbd5e1; }
+    .log-warn { color: #fbbf24; font-weight: 700; }
+
+    @media (max-width: 400px) {
+      .wrap { padding: 10px; }
+      .wm-chassis { width: 138px; height: 152px; }
+      .wm-door { width: 98px; height: 98px; }
+      .oled-timer { font-size: 28px; }
+      .oled-body { gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- ==================== 1. HERO HEADER & KẾT NỐI BLE ==================== -->
+    <header class="hero">
+      <div class="hero-top">
+        <div class="hero-brand">
+          <div class="group-title">
+            NHÓM 9
+            <span class="group-chip">LAUNDRY BLE • V3.1</span>
+          </div>
+          <h1 class="project-name">Smart Shared Laundry Manager</h1>
+          <div class="project-sub">
+            Điều khiển &amp; đồng bộ 2 chiều máy giặt qua BLE (ESP32 ↔ STM32)
+          </div>
+        </div>
+        <div class="status-pill">
+          <span id="connDot" class="dot"></span>
+          <span id="connText">Chưa kết nối BLE</span>
+        </div>
+      </div>
+
+      <div class="hero-bar">
+        <button id="btnConnect" class="btn-green grow">Kết nối LAUNDRY_BLE</button>
+        <button id="btnDisconnect" class="btn-red" disabled>Ngắt kết nối</button>
+        <button class="btn-glass btn-sm" data-cmd="PING">PING</button>
+        <button class="btn-glass btn-sm" data-cmd="STAT">STAT</button>
+
+        <div class="hero-toggles">
+          <label class="toggle">
+            <input type="checkbox" id="cbAutoSync" checked />
+            Đồng bộ 2 chiều (1.2s)
+          </label>
+          <label class="toggle" style="opacity: 0.85;">
+            <input type="checkbox" id="cbHideAutoStat" checked />
+            Ẩn log STAT định kỳ
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== 2. HAI MÁY GIẶT MÔ PHỎNG OLED & ĐIỀU KHIỂN 2 CHIỀU ==================== -->
+    <section class="washers-grid">
+      <!-- WASHER 1 -->
+      <div class="washer-card">
+        <div class="oled-screen">
+          <div class="oled-topbar">
+            <span class="oled-tag">M1 • SW1(PA8)</span>
+            <span id="oledStat1" class="oled-status-line">FREE</span>
+            <span class="rgb-indicator">
+              <span id="lamp1" class="rgb-lamp state-IDLE"></span>
+              <span id="lampTxt1">XANH LÁ</span>
+            </span>
+          </div>
+          <div class="oled-body">
+            <div id="chassis1" class="wm-chassis">
+              <div class="wm-panel">
+                <div class="wm-drawer"></div>
+                <div class="wm-dots"><span></span><span></span></div>
+                <div class="wm-knob"></div>
+              </div>
+              <div class="wm-door-wrap">
+                <div class="wm-door">
+                  <div id="drum1" class="wm-drum state-IDLE">
+                    <div class="drum-idle-glint"></div>
+                    <!-- Lock icon (BOOKED) -->
+                    <svg class="drum-icon icon-lock" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="5" y="11" width="14" height="10" rx="2" fill="rgba(239,68,68,0.25)"/>
+                      <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                      <circle cx="12" cy="16" r="1.2" fill="#f87171"/>
+                    </svg>
+                    <!-- Spinning Drum + Tumbling Clothes + Soapy Water (WASHING) -->
+                    <div class="drum-wave">
+                      <svg class="drum-metal-spin" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="45" fill="none" stroke="rgba(226,232,240,0.4)" stroke-width="2.2" stroke-dasharray="3 5"/>
+                        <circle cx="50" cy="50" r="30" fill="none" stroke="rgba(226,232,240,0.32)" stroke-width="2" stroke-dasharray="2.5 5.5"/>
+                        <circle cx="50" cy="50" r="15" fill="none" stroke="rgba(226,232,240,0.28)" stroke-width="1.8" stroke-dasharray="2 5"/>
+                        <circle cx="50" cy="50" r="6" fill="rgba(226,232,240,0.35)"/>
+                        <path d="M44 2 L56 2 L53 19 L47 19 Z" fill="#cbd5e1" opacity="0.72"/>
+                        <path d="M93 72 L87 82 L73 72 L78 65 Z" fill="#cbd5e1" opacity="0.72"/>
+                        <path d="M7 72 L13 82 L27 72 L22 65 Z" fill="#cbd5e1" opacity="0.72"/>
+                      </svg>
+                      <svg class="drum-clothes-back" viewBox="0 0 100 100">
+                        <g transform="translate(10,12) rotate(-18)">
+                          <path d="M10 8 L20 2 C24 8 30 8 34 2 L44 8 L52 20 L43 25 L39 20 L39 42 C31 46 21 45 15 41 L15 20 L11 25 L2 20 Z"
+                                fill="#f43f5e" stroke="#881337" stroke-width="2" stroke-linejoin="round"/>
+                          <path d="M16 25 L38 25" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+                          <path d="M18 33 L36 33" stroke="#fecdd3" stroke-width="2" stroke-linecap="round"/>
+                        </g>
+                        <g transform="translate(46,48) rotate(24)">
+                          <path d="M4 12 C8 1 28 0 38 9 C44 17 38 32 25 34 C12 35 1 26 4 12 Z"
+                                fill="#facc15" stroke="#854d0e" stroke-width="2"/>
+                          <path d="M11 16 Q22 22 33 14" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+                        </g>
+                      </svg>
+                      <svg class="drum-clothes-front" viewBox="0 0 100 100">
+                        <g transform="translate(8,44) rotate(32)">
+                          <path d="M4 4 L36 4 L41 36 L26 37 L21 21 L16 37 L1 35 Z"
+                                fill="#2563eb" stroke="#1e3a8a" stroke-width="2" stroke-linejoin="round"/>
+                          <line x1="7" y1="10" x2="33" y2="10" stroke="#bfdbfe" stroke-width="2" stroke-dasharray="3 2"/>
+                          <path d="M8 17 L15 17 M25 17 L32 17" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round"/>
+                        </g>
+                        <g transform="translate(46,10) rotate(-14)">
+                          <path d="M6 12 C11 2 30 3 39 13 C45 21 38 35 26 37 C14 38 2 28 6 12 Z"
+                                fill="#34d399" stroke="#065f46" stroke-width="2"/>
+                          <path d="M13 20 C20 15 26 24 33 18" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+                        </g>
+                      </svg>
+                      <div class="drum-water-wrap">
+                        <div class="wave-layer"></div>
+                        <div class="wave-layer w2"></div>
+                        <div class="foam-cap"></div>
+                      </div>
+                      <span class="bubble b1"></span>
+                      <span class="bubble b2"></span>
+                      <span class="bubble b3"></span>
+                      <span class="bubble b4"></span>
+                      <span class="bubble b5"></span>
+                      <span class="bubble b6"></span>
+                      <div class="drum-glass-glare"></div>
+                    </div>
+                    <!-- Checkmark (DONE) -->
+                    <svg class="drum-icon icon-check" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="oled-metrics">
+              <span id="badge1" class="badge state-IDLE">IDLE • TRỐNG</span>
+              <div id="time1" class="oled-timer">00s</div>
+              <div id="hint1" class="oled-hint">Sẵn sàng đặt trước hoặc giặt ngay (App ↔ Nút SW1)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="washer-controls">
+          <div class="row">
+            <span style="font-size: 12px; color: var(--muted); font-weight: 600;">Giặt (5–240s):</span>
+            <input id="dur1" type="number" min="5" max="240" value="15" />
+            <button class="btn-red grow" data-cmd="BOOK 1">BOOK</button>
+            <button id="btnStart1" class="btn-blue grow">START</button>
+          </div>
+          <div class="row">
+            <button class="btn-purple grow" data-cmd="EXT 1">EXT +10s</button>
+            <button class="btn-gray grow" data-cmd="CANCEL 1">CANCEL</button>
+            <button class="btn-green grow" data-cmd="RESET 1">RESET</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WASHER 2 -->
+      <div class="washer-card">
+        <div class="oled-screen">
+          <div class="oled-topbar">
+            <span class="oled-tag">M2 • SW2(PB15)</span>
+            <span id="oledStat2" class="oled-status-line">FREE</span>
+            <span class="rgb-indicator">
+              <span id="lamp2" class="rgb-lamp state-IDLE"></span>
+              <span id="lampTxt2">XANH LÁ</span>
+            </span>
+          </div>
+          <div class="oled-body">
+            <div id="chassis2" class="wm-chassis">
+              <div class="wm-panel">
+                <div class="wm-drawer"></div>
+                <div class="wm-dots"><span></span><span></span></div>
+                <div class="wm-knob"></div>
+              </div>
+              <div class="wm-door-wrap">
+                <div class="wm-door">
+                  <div id="drum2" class="wm-drum state-IDLE">
+                    <div class="drum-idle-glint"></div>
+                    <svg class="drum-icon icon-lock" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="5" y="11" width="14" height="10" rx="2" fill="rgba(239,68,68,0.25)"/>
+                      <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                      <circle cx="12" cy="16" r="1.2" fill="#f87171"/>
+                    </svg>
+                    <div class="drum-wave">
+                      <svg class="drum-metal-spin" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="45" fill="none" stroke="rgba(226,232,240,0.4)" stroke-width="2.2" stroke-dasharray="3 5"/>
+                        <circle cx="50" cy="50" r="30" fill="none" stroke="rgba(226,232,240,0.32)" stroke-width="2" stroke-dasharray="2.5 5.5"/>
+                        <circle cx="50" cy="50" r="15" fill="none" stroke="rgba(226,232,240,0.28)" stroke-width="1.8" stroke-dasharray="2 5"/>
+                        <circle cx="50" cy="50" r="6" fill="rgba(226,232,240,0.35)"/>
+                        <path d="M44 2 L56 2 L53 19 L47 19 Z" fill="#cbd5e1" opacity="0.72"/>
+                        <path d="M93 72 L87 82 L73 72 L78 65 Z" fill="#cbd5e1" opacity="0.72"/>
+                        <path d="M7 72 L13 82 L27 72 L22 65 Z" fill="#cbd5e1" opacity="0.72"/>
+                      </svg>
+                      <svg class="drum-clothes-back" viewBox="0 0 100 100">
+                        <g transform="translate(10,12) rotate(-18)">
+                          <path d="M10 8 L20 2 C24 8 30 8 34 2 L44 8 L52 20 L43 25 L39 20 L39 42 C31 46 21 45 15 41 L15 20 L11 25 L2 20 Z"
+                                fill="#a855f7" stroke="#581c87" stroke-width="2" stroke-linejoin="round"/>
+                          <path d="M16 25 L38 25" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+                          <path d="M18 33 L36 33" stroke="#e9d5ff" stroke-width="2" stroke-linecap="round"/>
+                        </g>
+                        <g transform="translate(46,48) rotate(24)">
+                          <path d="M4 12 C8 1 28 0 38 9 C44 17 38 32 25 34 C12 35 1 26 4 12 Z"
+                                fill="#fb923c" stroke="#9a3412" stroke-width="2"/>
+                          <path d="M11 16 Q22 22 33 14" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+                        </g>
+                      </svg>
+                      <svg class="drum-clothes-front" viewBox="0 0 100 100">
+                        <g transform="translate(8,44) rotate(32)">
+                          <path d="M4 4 L36 4 L41 36 L26 37 L21 21 L16 37 L1 35 Z"
+                                fill="#0ea5e9" stroke="#0c4a6e" stroke-width="2" stroke-linejoin="round"/>
+                          <line x1="7" y1="10" x2="33" y2="10" stroke="#e0f2fe" stroke-width="2" stroke-dasharray="3 2"/>
+                          <path d="M8 17 L15 17 M25 17 L32 17" stroke="#bae6fd" stroke-width="1.8" stroke-linecap="round"/>
+                        </g>
+                        <g transform="translate(46,10) rotate(-14)">
+                          <path d="M6 12 C11 2 30 3 39 13 C45 21 38 35 26 37 C14 38 2 28 6 12 Z"
+                                fill="#f472b6" stroke="#9d174d" stroke-width="2"/>
+                          <path d="M13 20 C20 15 26 24 33 18" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+                        </g>
+                      </svg>
+                      <div class="drum-water-wrap">
+                        <div class="wave-layer"></div>
+                        <div class="wave-layer w2"></div>
+                        <div class="foam-cap"></div>
+                      </div>
+                      <span class="bubble b1"></span>
+                      <span class="bubble b2"></span>
+                      <span class="bubble b3"></span>
+                      <span class="bubble b4"></span>
+                      <span class="bubble b5"></span>
+                      <span class="bubble b6"></span>
+                      <div class="drum-glass-glare"></div>
+                    </div>
+                    <svg class="drum-icon icon-check" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="oled-metrics">
+              <span id="badge2" class="badge state-IDLE">IDLE • TRỐNG</span>
+              <div id="time2" class="oled-timer">00s</div>
+              <div id="hint2" class="oled-hint">Sẵn sàng đặt trước hoặc giặt ngay (App ↔ Nút SW2)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="washer-controls">
+          <div class="row">
+            <span style="font-size: 12px; color: var(--muted); font-weight: 600;">Giặt (5–240s):</span>
+            <input id="dur2" type="number" min="5" max="240" value="15" />
+            <button class="btn-red grow" data-cmd="BOOK 2">BOOK</button>
+            <button id="btnStart2" class="btn-blue grow">START</button>
+          </div>
+          <div class="row">
+            <button class="btn-purple grow" data-cmd="EXT 2">EXT +10s</button>
+            <button class="btn-gray grow" data-cmd="CANCEL 2">CANCEL</button>
+            <button class="btn-green grow" data-cmd="RESET 2">RESET</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. NHẬT KÝ HOẠT ĐỘNG BLE ==================== -->
+    <section class="card">
+      <div class="section-head">
+        <div class="section-title">Nhật ký hoạt động BLE (TX / Notify / Đồng bộ)</div>
+        <div class="row" style="gap: 6px;">
+          <button id="btnCopyLog" class="btn-outline btn-sm">Copy</button>
+          <button id="btnClearLog" class="btn-outline btn-sm">Xóa</button>
+        </div>
+      </div>
+      <div id="console" class="console"></div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const el = (id) => document.getElementById(id);
+      const consoleEl = el("console");
+
+      let connected = false;
+      let autoSyncTimer = null;
+      let userCmdInFlight = false;
+      let userCmdTimeout = null;
+      let lastSentWasAutoStat = false;
+
+      const machineState = { 1: "IDLE", 2: "IDLE" };
+      const rawLogLines = [];
+
+      function nowStr() {
+        const d = new Date();
+        const pad = (n, w = 2) => String(n).padStart(w, "0");
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+      }
+
+      function addLog(text, cls = "log-sys") {
+        const line = `${nowStr()} ${text}`;
+        rawLogLines.push(line);
+        if (rawLogLines.length > 300) rawLogLines.shift();
+
+        const div = document.createElement("div");
+        div.className = cls;
+        div.textContent = line;
+        consoleEl.appendChild(div);
+        while (consoleEl.childNodes.length > 300) {
+          consoleEl.removeChild(consoleEl.firstChild);
+        }
+        consoleEl.scrollTop = consoleEl.scrollHeight;
+      }
+
+      function setConnUi(isOk, text) {
+        connected = !!isOk;
+        el("connDot").className = connected ? "dot ok" : "dot";
+        el("connText").textContent = text;
+        el("btnConnect").disabled = connected;
+        el("btnDisconnect").disabled = !connected;
+      }
+
+      function updateMachineUi(id, rawState, sec) {
+        const norm = (rawState === "WASHING" || rawState === "WASH") ? "WASH" : rawState;
+        machineState[id] = norm;
+
+        const chassis  = el("chassis" + id);
+        const drum     = el("drum" + id);
+        const badge    = el("badge" + id);
+        const timeEl   = el("time" + id);
+        const oledStat = el("oledStat" + id);
+        const lamp     = el("lamp" + id);
+        const lampTxt  = el("lampTxt" + id);
+        const hint     = el("hint" + id);
+        const swName   = id === 1 ? "SW1" : "SW2";
+        const secStr   = String(sec).padStart(2, "0") + "s";
+
+        timeEl.textContent = secStr;
+        if (chassis) chassis.classList.toggle("is-washing", norm === "WASH");
+
+        if (norm === "BOOKED") {
+          drum.className = "wm-drum state-BOOKED";
+          lamp.className = "rgb-lamp state-BOOKED";
+          lampTxt.textContent = "ĐỎ";
+          oledStat.textContent = `BOOK ${sec}s`;
+          badge.className = "badge state-BOOKED";
+          badge.textContent = "BOOKED • ĐÃ ĐẶT";
+          hint.textContent = `Đang giữ chỗ (${sec}s) — Bấm START hoặc nhấn nút ${swName} để giặt`;
+        } else if (norm === "WASH") {
+          drum.className = "wm-drum state-WASH";
+          lamp.className = "rgb-lamp state-WASH";
+          lampTxt.textContent = "XANH DƯƠNG";
+          oledStat.textContent = `WASH ${sec}s`;
+          badge.className = "badge state-WASH";
+          badge.textContent = "WASHING • ĐANG GIẶT";
+          hint.textContent = `Đang chạy chu trình (${sec}s) — Có thể bấm EXT +10s hoặc RESET`;
+        } else if (norm === "DONE") {
+          drum.className = "wm-drum state-DONE";
+          lamp.className = "rgb-lamp state-DONE";
+          lampTxt.textContent = "CHỚP XANH";
+          oledStat.textContent = "DONE";
+          badge.className = "badge state-DONE";
+          badge.textContent = "DONE • HOÀN THÀNH";
+          hint.textContent = `Đã giặt xong! Bấm RESET hoặc nhấn nút ${swName} xác nhận lấy đồ`;
+        } else {
+          drum.className = "wm-drum state-IDLE";
+          lamp.className = "rgb-lamp state-IDLE";
+          lampTxt.textContent = "XANH LÁ";
+          oledStat.textContent = "FREE";
+          badge.className = "badge state-IDLE";
+          badge.textContent = "IDLE • TRỐNG";
+          hint.textContent = `Sẵn sàng đặt trước hoặc giặt ngay (App ↔ Nút ${swName})`;
+        }
+      }
+
+      function nativeSend(cmd) {
+        if (!window.AndroidBle) {
+          addLog("[ERR] Không tìm thấy cầu nối Android BLE.", "log-fail");
+          return false;
+        }
+        return !!window.AndroidBle.sendCommand(cmd);
+      }
+
+      function startAutoSync() {
+        stopAutoSync();
+        autoSyncTimer = setInterval(() => {
+          if (connected && el("cbAutoSync").checked && !userCmdInFlight) {
+            lastSentWasAutoStat = true;
+            nativeSend("STAT");
+          }
+        }, 1200);
+      }
+
+      function stopAutoSync() {
+        if (autoSyncTimer) {
+          clearInterval(autoSyncTimer);
+          autoSyncTimer = null;
+        }
+      }
+
+      function sendUserCommand(cmd) {
+        const clean = cmd.trim();
+        if (!clean) return;
+        if (!connected) {
+          addLog("[BLE] Hãy bấm 'Kết nối LAUNDRY_BLE' trước!", "log-fail");
+          if (window.AndroidBle && window.AndroidBle.showToast) {
+            window.AndroidBle.showToast("Chưa kết nối LAUNDRY_BLE");
+          }
+          return;
+        }
+        lastSentWasAutoStat = false;
+        userCmdInFlight = true;
+        clearTimeout(userCmdTimeout);
+        userCmdTimeout = setTimeout(() => {
+          userCmdInFlight = false;
+        }, 3000);
+
+        if (nativeSend(clean)) {
+          addLog(`TX -> ${clean}`, "log-tx");
+        } else {
+          userCmdInFlight = false;
+        }
+      }
+
+      function sendStartFor(id) {
+        const raw = el("dur" + id).value.trim();
+        if (!raw) {
+          sendUserCommand(`START ${id}`);
+          return;
+        }
+        const sec = Number(raw);
+        if (!Number.isInteger(sec) || sec < 5 || sec > 240) {
+          addLog(`[CẢNH BÁO] Thời gian giặt máy M${id} phải từ 5 đến 240 giây.`, "log-warn");
+          if (window.AndroidBle && window.AndroidBle.showToast) {
+            window.AndroidBle.showToast("Thời gian giặt hợp lệ: 5 - 240 giây");
+          }
+          return;
+        }
+        sendUserCommand(`START ${id} ${sec}`);
+      }
+
+      function parseNotifyAndSync(payload, fromAutoStat) {
+        const statM = payload.match(/M1:([A-Z]+)\((\d+)\)\s+M2:([A-Z]+)\((\d+)\)/);
+        if (statM) {
+          const [, s1, t1, s2, t2] = statM;
+          const prev1 = machineState[1];
+          const prev2 = machineState[2];
+          const n1 = (s1 === "WASHING" || s1 === "WASH") ? "WASH" : s1;
+          const n2 = (s2 === "WASHING" || s2 === "WASH") ? "WASH" : s2;
+          const changed = (n1 !== prev1) || (n2 !== prev2);
+
+          if (fromAutoStat) {
+            if (n1 !== prev1) {
+              addLog(`[SYNC 2 CHIỀU] M1 đổi trạng thái (SW1/timer): ${prev1} -> ${n1} (${t1}s)`, "log-sync");
+            }
+            if (n2 !== prev2) {
+              addLog(`[SYNC 2 CHIỀU] M2 đổi trạng thái (SW2/timer): ${prev2} -> ${n2} (${t2}s)`, "log-sync");
+            }
+          }
+          updateMachineUi(1, s1, Number(t1));
+          updateMachineUi(2, s2, Number(t2));
+          return changed;
+        }
+
+        const singleM = payload.match(/M([12])\s+([A-Z]+)\s+(\d+)s/);
+        if (singleM) {
+          updateMachineUi(Number(singleM[1]), singleM[2], Number(singleM[3]));
+          return true;
+        }
+        return false;
+      }
+
+      /* Bridge callbacks invoked by MainActivity.java */
+      window.AppBridge = {
+        onBleState(statusText, isConnected) {
+          const wasConnected = connected;
+          setConnUi(isConnected, statusText);
+          if (isConnected && !wasConnected) {
+            setTimeout(() => {
+              if (connected) {
+                lastSentWasAutoStat = false;
+                nativeSend("STAT");
+                startAutoSync();
+              }
+            }, 250);
+          } else if (!isConnected) {
+            stopAutoSync();
+            userCmdInFlight = false;
+            clearTimeout(userCmdTimeout);
+          }
+        },
+
+        onBleNotify(payload) {
+          userCmdInFlight = false;
+          clearTimeout(userCmdTimeout);
+
+          const wasAuto = lastSentWasAutoStat;
+          lastSentWasAutoStat = false;
+
+          const changed = parseNotifyAndSync(payload, wasAuto);
+          if (!(wasAuto && el("cbHideAutoStat").checked && !changed)) {
+            const cls = (payload.startsWith("ERR") || payload.startsWith("NACK")) ? "log-warn" : "log-rx";
+            addLog(`RX <- ${payload}`, cls);
+          }
+        },
+
+        onBleLog(message, level) {
+          const map = {
+            pass: "log-pass",
+            fail: "log-fail",
+            warn: "log-warn",
+            sync: "log-sync",
+            sys:  "log-sys"
+          };
+          addLog(message, map[level] || "log-sys");
+        }
+      };
+
+      /* Wire UI buttons */
+      el("btnConnect").addEventListener("click", () => {
+        if (window.AndroidBle) window.AndroidBle.connect();
+      });
+      el("btnDisconnect").addEventListener("click", () => {
+        stopAutoSync();
+        if (window.AndroidBle) window.AndroidBle.disconnect();
+      });
+
+      document.querySelectorAll("button[data-cmd]").forEach((btn) => {
+        btn.addEventListener("click", () => sendUserCommand(btn.getAttribute("data-cmd")));
+      });
+
+      el("btnStart1").addEventListener("click", () => sendStartFor(1));
+      el("btnStart2").addEventListener("click", () => sendStartFor(2));
+
+      el("cbAutoSync").addEventListener("change", (e) => {
+        addLog(`[SYNC] Đồng bộ 2 chiều (App ↔ STM32): ${e.target.checked ? "BẬT" : "TẮT"}`, "log-sync");
+        if (e.target.checked && connected) {
+          startAutoSync();
+        } else if (!e.target.checked) {
+          stopAutoSync();
+        }
+      });
+
+      el("btnClearLog").addEventListener("click", () => {
+        rawLogLines.length = 0;
+        consoleEl.innerHTML = "";
+      });
+      el("btnCopyLog").addEventListener("click", () => {
+        const text = rawLogLines.join("\n");
+        if (window.AndroidBle && window.AndroidBle.copyLog) {
+          window.AndroidBle.copyLog(text);
+        }
+      });
+
+      addLog("Sẵn sàng. Nhấn 'Kết nối LAUNDRY_BLE' để điều khiển máy giặt.", "log-sys");
+    })();
+  </script>
+</body>
+</html>

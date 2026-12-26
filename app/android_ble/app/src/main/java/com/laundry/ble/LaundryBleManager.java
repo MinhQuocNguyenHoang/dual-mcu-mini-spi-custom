@@ -15,19 +15,22 @@ import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
 import android.content.Context;
+import android.location.LocationManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ParcelUuid;
 
 import androidx.annotation.NonNull;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
+import java.util.List;
 import java.util.Queue;
 import java.util.UUID;
 
 /**
- * BLE GATT client for ESP32 "LAUNDRY_BLE" peripheral.
+ * Native Android BLE GATT client for ESP32 "LAUNDRY_BLE" peripheral.
  * Matches firmware/mcu1_esp32/main/ble_gatt_svc.c UUIDs and protocol.
  */
 @SuppressLint("MissingPermission")
@@ -44,12 +47,14 @@ public class LaundryBleManager {
     private static final UUID CCCD_UUID =
             UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
 
+    private static final int REQUESTED_MTU = 128;
     private static final long SCAN_TIMEOUT_MS = 12000L;
     private static final long WRITE_TIMEOUT_MS = 2500L;
+    private static final long MTU_FALLBACK_MS = 1500L;
 
     public interface Listener {
         void onStateChanged(String statusText, boolean connected);
-        void onLog(String message);
+        void onLog(String message, String level);
         void onNotifyReceived(String payload);
     }
 
@@ -67,20 +72,29 @@ public class LaundryBleManager {
     private boolean isScanning = false;
     private volatile boolean isReady = false;
     private boolean isWriting = false;
+    private boolean servicesDiscoveryStarted = false;
 
     private final Runnable scanTimeoutTask = () -> {
         if (isScanning) {
             stopScan();
             postState("Không tìm thấy " + TARGET_DEVICE_NAME, false);
-            postLog("[BLE] Hết thời gian quét (12s). Kiểm tra nguồn ESP32 & Bluetooth.");
+            postLog("[BLE] Hết thời gian quét (12s). Kiểm tra nguồn ESP32 & Bluetooth.", "fail");
         }
     };
 
     private final Runnable writeTimeoutTask = () -> {
         if (isWriting) {
             isWriting = false;
-            postLog("[BLE] Cảnh báo: GATT write timeout, chuyển sang lệnh tiếp theo.");
+            postLog("[BLE] Cảnh báo: GATT write timeout, chuyển sang lệnh tiếp theo.", "warn");
             drainTxQueue();
+        }
+    };
+
+    private final Runnable mtuFallbackTask = () -> {
+        BluetoothGatt gatt = bluetoothGatt;
+        if (gatt != null && !servicesDiscoveryStarted) {
+            servicesDiscoveryStarted = true;
+            gatt.discoverServices();
         }
     };
 
@@ -101,24 +115,43 @@ public class LaundryBleManager {
         return isReady;
     }
 
+    private boolean isLocationEnabledLegacy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return true;
+        }
+        LocationManager lm = (LocationManager) appContext.getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) {
+            return true;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return lm.isLocationEnabled();
+        }
+        return lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+    }
+
     public void startScanAndConnect() {
         if (!isBluetoothEnabled()) {
             postState("Bluetooth đang tắt", false);
-            postLog("[BLE] Vui lòng bật Bluetooth trên điện thoại.");
+            postLog("[BLE] Vui lòng bật Bluetooth trên điện thoại.", "warn");
             return;
         }
+        if (!isLocationEnabledLegacy()) {
+            postLog("[BLE] Lưu ý: Android 8–11 cần bật Vị trí (GPS) để quét BLE.", "warn");
+        }
 
-        disconnect();
+        disconnectInternal(false);
 
         scanner = bluetoothAdapter.getBluetoothLeScanner();
         if (scanner == null) {
             postState("Không hỗ trợ BLE Scanner", false);
+            postLog("[BLE] Thiết bị không hỗ trợ Bluetooth LE Scanner.", "fail");
             return;
         }
 
         isScanning = true;
         postState("Đang quét " + TARGET_DEVICE_NAME + "...", false);
-        postLog("[BLE] Đang quét thiết bị " + TARGET_DEVICE_NAME + "...");
+        postLog("[BLE] Đang quét thiết bị " + TARGET_DEVICE_NAME + "...", "sys");
 
         ScanSettings settings = new ScanSettings.Builder()
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
@@ -129,11 +162,17 @@ public class LaundryBleManager {
     }
 
     public void disconnect() {
+        disconnectInternal(true);
+    }
+
+    private void disconnectInternal(boolean notifyDisconnectedState) {
         stopScan();
         mainHandler.removeCallbacks(writeTimeoutTask);
+        mainHandler.removeCallbacks(mtuFallbackTask);
         txQueue.clear();
         isWriting = false;
         isReady = false;
+        servicesDiscoveryStarted = false;
         cmdChar = null;
         statChar = null;
 
@@ -145,20 +184,29 @@ public class LaundryBleManager {
             }
             bluetoothGatt = null;
         }
-        postState("Chưa kết nối", false);
+        if (notifyDisconnectedState) {
+            postState("Chưa kết nối BLE", false);
+        }
     }
 
     public boolean sendCommand(@NonNull String command) {
         if (!isReady || bluetoothGatt == null || cmdChar == null) {
             return false;
         }
+        mainHandler.post(() -> enqueueOnMain(command));
+        return true;
+    }
+
+    private void enqueueOnMain(@NonNull String command) {
+        if (!isReady || bluetoothGatt == null || cmdChar == null) {
+            return;
+        }
         if (txQueue.size() >= 8) {
-            postLog("[BLE] Hàng đợi TX đầy, bỏ qua: " + command);
-            return false;
+            postLog("[BLE] Hàng đợi TX đầy, bỏ qua: " + command, "warn");
+            return;
         }
         txQueue.offer(command);
         drainTxQueue();
-        return true;
     }
 
     private void drainTxQueue() {
@@ -187,7 +235,7 @@ public class LaundryBleManager {
         if (!ok) {
             isWriting = false;
             mainHandler.removeCallbacks(writeTimeoutTask);
-            postLog("[BLE] Lỗi ghi GATT cho lệnh: " + next);
+            postLog("[BLE] Lỗi ghi GATT cho lệnh: " + next, "fail");
         }
     }
 
@@ -215,21 +263,44 @@ public class LaundryBleManager {
         isScanning = false;
     }
 
+    private boolean isTargetDevice(ScanResult result) {
+        BluetoothDevice device = result.getDevice();
+        String name = device.getName();
+        if ((name == null || name.isEmpty()) && result.getScanRecord() != null) {
+            name = result.getScanRecord().getDeviceName();
+        }
+        if (name != null && TARGET_DEVICE_NAME.equalsIgnoreCase(name.trim())) {
+            return true;
+        }
+        if (result.getScanRecord() != null) {
+            List<ParcelUuid> uuids = result.getScanRecord().getServiceUuids();
+            if (uuids != null) {
+                for (ParcelUuid pu : uuids) {
+                    if (pu != null && SERVICE_UUID.equals(pu.getUuid())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     private final ScanCallback scanCallback = new ScanCallback() {
         @Override
         public void onScanResult(int callbackType, ScanResult result) {
             if (!isScanning || result == null || result.getDevice() == null) {
                 return;
             }
-            BluetoothDevice device = result.getDevice();
-            String name = device.getName();
-            if ((name == null || name.isEmpty()) && result.getScanRecord() != null) {
-                name = result.getScanRecord().getDeviceName();
-            }
-            if (TARGET_DEVICE_NAME.equals(name)) {
+            if (isTargetDevice(result)) {
+                BluetoothDevice device = result.getDevice();
+                String name = device.getName();
+                if (name == null || name.isEmpty()) {
+                    name = TARGET_DEVICE_NAME;
+                }
                 stopScan();
-                postState("Đang kết nối tới " + name + " (" + device.getAddress() + ")...", false);
-                postLog("[BLE] Tìm thấy " + name + " [" + device.getAddress() + "] RSSI=" + result.getRssi());
+                servicesDiscoveryStarted = false;
+                postState("Đang kết nối " + name + "...", false);
+                postLog("[BLE] Tìm thấy " + name + " [" + device.getAddress() + "] RSSI=" + result.getRssi(), "sys");
                 bluetoothGatt = device.connectGatt(appContext, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
             }
         }
@@ -238,7 +309,7 @@ public class LaundryBleManager {
         public void onScanFailed(int errorCode) {
             stopScan();
             postState("Lỗi quét BLE (code=" + errorCode + ")", false);
-            postLog("[BLE] onScanFailed code=" + errorCode);
+            postLog("[BLE] Quét thất bại (code=" + errorCode + ")", "fail");
         }
     };
 
@@ -246,40 +317,65 @@ public class LaundryBleManager {
         @Override
         public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
             if (status != BluetoothGatt.GATT_SUCCESS) {
-                postLog("[BLE] Lỗi kết nối GATT status=" + status);
-                mainHandler.post(() -> disconnect());
+                postLog("[BLE] Mất kết nối GATT (status=" + status + ")", "fail");
+                mainHandler.post(() -> disconnectInternal(true));
                 return;
             }
             if (newState == BluetoothProfile.STATE_CONNECTED) {
-                postState("Đã kết nối, đang đọc GATT Service...", false);
-                postLog("[BLE] Connected. Discovering services...");
-                gatt.discoverServices();
+                postState("Đang cấu hình GATT...", false);
+                postLog("[BLE] Đã kết nối. Đang thương lượng MTU & đọc Service...", "sys");
+                mainHandler.post(() -> {
+                    servicesDiscoveryStarted = false;
+                    boolean mtuRequested = false;
+                    try {
+                        mtuRequested = gatt.requestMtu(REQUESTED_MTU);
+                    } catch (Exception ignored) {
+                    }
+                    if (mtuRequested) {
+                        mainHandler.removeCallbacks(mtuFallbackTask);
+                        mainHandler.postDelayed(mtuFallbackTask, MTU_FALLBACK_MS);
+                    } else {
+                        servicesDiscoveryStarted = true;
+                        gatt.discoverServices();
+                    }
+                });
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                postLog("[BLE] Đã ngắt kết nối khỏi " + TARGET_DEVICE_NAME);
-                mainHandler.post(() -> disconnect());
+                postLog("[BLE] Đã ngắt kết nối khỏi " + TARGET_DEVICE_NAME + ".", "sys");
+                mainHandler.post(() -> disconnectInternal(true));
             }
+        }
+
+        @Override
+        public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {
+            mainHandler.post(() -> {
+                mainHandler.removeCallbacks(mtuFallbackTask);
+                if (!servicesDiscoveryStarted) {
+                    servicesDiscoveryStarted = true;
+                    gatt.discoverServices();
+                }
+            });
         }
 
         @Override
         public void onServicesDiscovered(BluetoothGatt gatt, int status) {
             if (status != BluetoothGatt.GATT_SUCCESS) {
-                postLog("[BLE] discoverServices thất bại: " + status);
-                mainHandler.post(() -> disconnect());
+                postLog("[BLE] Đọc GATT Service thất bại: " + status, "fail");
+                mainHandler.post(() -> disconnectInternal(true));
                 return;
             }
 
             BluetoothGattService svc = gatt.getService(SERVICE_UUID);
             if (svc == null) {
-                postLog("[BLE] Không tìm thấy Service " + SERVICE_UUID);
-                mainHandler.post(() -> disconnect());
+                postLog("[BLE] Không tìm thấy Service " + SERVICE_UUID, "fail");
+                mainHandler.post(() -> disconnectInternal(true));
                 return;
             }
 
             cmdChar = svc.getCharacteristic(CMD_CHAR_UUID);
             statChar = svc.getCharacteristic(STAT_CHAR_UUID);
             if (cmdChar == null || statChar == null) {
-                postLog("[BLE] Thiếu Command hoặc Status Characteristic!");
-                mainHandler.post(() -> disconnect());
+                postLog("[BLE] Thiếu Command hoặc Status Characteristic!", "fail");
+                mainHandler.post(() -> disconnectInternal(true));
                 return;
             }
 
@@ -294,7 +390,7 @@ public class LaundryBleManager {
             } else {
                 isReady = true;
                 postState("Đã kết nối: " + TARGET_DEVICE_NAME, true);
-                postLog("[BLE] Sẵn sàng (không có CCCD).");
+                postLog("[BLE] Kết nối thành công — Sẵn sàng điều khiển 2 chiều!", "pass");
             }
         }
 
@@ -302,12 +398,11 @@ public class LaundryBleManager {
         public void onDescriptorWrite(BluetoothGatt gatt, BluetoothGattDescriptor descriptor, int status) {
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 isReady = true;
-                String addr = gatt.getDevice() != null ? gatt.getDevice().getAddress() : "";
-                postState("Đã kết nối: " + TARGET_DEVICE_NAME + " (" + addr + ")", true);
-                postLog("[BLE] Đã bật Notify trên Status Characteristic. Sẵn sàng 2 chiều!");
+                postState("Đã kết nối: " + TARGET_DEVICE_NAME, true);
+                postLog("[BLE] Kết nối thành công (" + TARGET_DEVICE_NAME + ") — Đồng bộ 2 chiều đã bật.", "pass");
             } else {
-                postLog("[BLE] Bật Notify thất bại (status=" + status + ")");
-                mainHandler.post(() -> disconnect());
+                postLog("[BLE] Bật Notify thất bại (status=" + status + ")", "fail");
+                mainHandler.post(() -> disconnectInternal(true));
             }
         }
 
@@ -317,7 +412,7 @@ public class LaundryBleManager {
                 mainHandler.removeCallbacks(writeTimeoutTask);
                 isWriting = false;
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    postLog("[BLE] Write lỗi status=" + status);
+                    postLog("[BLE] Ghi lệnh lỗi (status=" + status + ")", "fail");
                 }
                 drainTxQueue();
             });
@@ -354,7 +449,7 @@ public class LaundryBleManager {
         mainHandler.post(() -> listener.onStateChanged(text, connected));
     }
 
-    private void postLog(String msg) {
-        mainHandler.post(() -> listener.onLog(msg));
+    private void postLog(String msg, String level) {
+        mainHandler.post(() -> listener.onLog(msg, level));
     }
 }
